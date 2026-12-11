@@ -4,8 +4,8 @@ import { CONFIG } from '../domain/config.ts';
 import { effectiveScore, initMastery, isWeak, masteryView, topoOrder, type Edge } from '../domain/mastery.ts';
 import { plan as makePlan, type FreeSlots } from '../domain/planner.ts';
 import { fail, fmtDM, isoDate, shortId } from '../http.ts';
-import { generateDiagnosticItems } from '../ai/diagnostic.ts';
-import { startJob } from './jobs.ts';
+import { generateItems } from '../ai/diagnostic.ts';
+import { reapStaleJobs, startJob } from './jobs.ts';
 
 type StudentRow = { id: string; sessionMinutes: number; freeSlots: unknown };
 const POLL = { pollMs: 2000 };
@@ -28,11 +28,13 @@ const itemView = (names: Map<string, string>) => (q: { id: string; conceptId: st
 
 /** Idempotent: đã có đề chưa nộp thì trả đúng đề đó. Trả {status: 200|202, body}. */
 export async function getDiagnostic(student: StudentRow, courseId: string, regenerate = false) {
+  if (regenerate) regenerate = Boolean(await prisma.diagnostic.findFirst({ where: { studentId: student.id, courseId, status: 'submitted' } })) && !(await prisma.diagnostic.findFirst({ where: { studentId: student.id, courseId, status: { in: ['pending', 'ready'] } } }));
   const course = await prisma.course.findUnique({ where: { id: courseId }, include: { concepts: { orderBy: { ord: 'asc' } }, enrollments: { where: { studentId: student.id } } } });
   if (!course || !course.enrollments.length) throw fail(404, 'NOT_FOUND', 'Không tìm thấy môn học của bạn');
   if (!course.concepts.length) throw fail(409, 'COURSE_NOT_READY', 'Môn chưa có bản đồ kiến thức. Tải tài liệu ở Kho học liệu trước.');
 
-  let d = regenerate ? null : await prisma.diagnostic.findFirst({
+  await reapStaleJobs();
+  const d = regenerate ? null : await prisma.diagnostic.findFirst({
     where: { studentId: student.id, courseId, status: { in: ['pending', 'ready', 'submitted'] } },
     orderBy: { createdAt: 'desc' }, include: { items: { orderBy: { ord: 'asc' } } },
   });
@@ -41,7 +43,7 @@ export async function getDiagnostic(student: StudentRow, courseId: string, regen
     const job = await startJob('diagnostic.generate', student.id, { diagnosticId: created.id }, async (step) => {
       await step('Đang soạn câu hỏi theo bản đồ kiến thức', 20);
       try {
-        await generateDiagnosticItems(student.id, courseId, created.id);
+        await generateItems({ studentId: student.id, courseId, task: 'diagnostic', count: 10, diagnosticId: created.id });
       } catch (e) {
         await prisma.diagnostic.update({ where: { id: created.id }, data: { status: 'failed' } });
         throw e;
@@ -105,29 +107,55 @@ export async function submitDiagnostic(student: StudentRow, diagnosticId: string
   return buildResult(d.id, now);
 }
 
-/** Lập kế hoạch phiên bản mới từ mức thành thạo hiện tại. reasonPrefix rỗng → dùng lý do của planner. */
+/** Lập kế hoạch phiên bản mới từ mức thành thạo hiện tại. Buổi đã học được mang sang, buổi mới xếp từ hôm nay (hoặc mai nếu hôm nay đã học). */
 export async function recomputePlan(student: StudentRow, courseId: string, reasonOverride: string | null, now = new Date()) {
   const [concepts, edges, masteries, enrollment, last] = await Promise.all([
     prisma.concept.findMany({ where: { courseId }, orderBy: { ord: 'asc' } }),
     courseEdges(courseId),
     prisma.mastery.findMany({ where: { studentId: student.id, concept: { courseId } } }),
     prisma.enrollment.findUnique({ where: { studentId_courseId: { studentId: student.id, courseId } } }),
-    prisma.studyPlan.findFirst({ where: { studentId: student.id, courseId }, orderBy: { version: 'desc' } }),
+    prisma.studyPlan.findFirst({ where: { studentId: student.id, courseId }, orderBy: { version: 'desc' }, include: { items: { orderBy: { ord: 'asc' } } } }),
   ]);
+  const done = (last?.items ?? []).filter((i) => i.status === 'done');
+  const studiedToday = done.some((i) => isoDate(i.date) === isoDate(now));
   const score = (id: string) => { const m = masteries.find((x) => x.conceptId === id); return m ? effectiveScore(m, now) : 0; };
   const out = makePlan({
-    today: now, examDate: enrollment?.examDate ?? null, freeSlots: (student.freeSlots ?? {}) as FreeSlots, sessionMinutes: student.sessionMinutes,
+    today: studiedToday ? new Date(now.getTime() + 86_400_000) : now, examDate: enrollment?.examDate ?? null, freeSlots: (student.freeSlots ?? {}) as FreeSlots, sessionMinutes: student.sessionMinutes,
     concepts: concepts.map((c) => ({ id: c.id, name: c.name, score: score(c.id) })), edges,
   });
   const weekStart = new Date(now); weekStart.setDate(now.getDate() - ((now.getDay() + 6) % 7)); weekStart.setHours(0, 0, 0, 0);
-  const version = (last?.version ?? 0) + 1;
-  return prisma.studyPlan.create({
+  const items = [
+    ...done.map((i) => ({ conceptId: i.conceptId, date: i.date, minutes: i.minutes, status: 'done', lessonId: i.lessonId })),
+    ...out.items.map((i) => ({ conceptId: i.conceptId, date: i.date, minutes: i.minutes, status: 'todo', lessonId: null })),
+  ];
+  const plan = await prisma.studyPlan.create({
     data: {
-      id: shortId('plan'), studentId: student.id, courseId, version, weekStart, reason: reasonOverride ?? out.reason, createdAt: now,
-      items: { create: out.items.map((it) => ({ id: shortId('pi'), conceptId: it.conceptId, date: it.date, minutes: it.minutes, ord: it.ord, status: 'todo' })) },
+      id: shortId('plan'), studentId: student.id, courseId, version: (last?.version ?? 0) + 1, weekStart, reason: reasonOverride ?? out.reason, createdAt: now,
+      items: { create: items.map((it, i) => ({ id: shortId('pi'), ord: i + 1, ...it })) },
     },
     include: { items: { orderBy: { ord: 'asc' }, include: { concept: true } } },
-  }).then((p) => ({ plan: p, reason: out.reason }));
+  });
+  return { plan, reason: out.reason };
+}
+
+/** Còn buổi chưa học ở ngày đã qua → tự tính lại. Hai yêu cầu cùng lúc thì một cái thắng (khóa duy nhất theo version), cái kia bỏ qua. */
+export async function refreshIfLate(student: StudentRow, courseId: string, now = new Date()) {
+  const p = await latestPlan(student.id, courseId);
+  const today = new Date(now); today.setHours(0, 0, 0, 0);
+  const late = p?.items.filter((i) => i.status !== 'done' && i.date < today).length ?? 0;
+  if (!late) return;
+  try {
+    const { plan, reason } = await recomputePlan(student, courseId, null, now);
+    await prisma.studyPlan.update({ where: { id: plan.id }, data: { reason: `Bạn trễ ${late} buổi nên lịch được xếp lại. ${reason}` } });
+  } catch (e) {
+    if ((e as { code?: string }).code !== 'P2002') throw e;
+  }
+}
+
+/** Tính lại mọi môn đang có kế hoạch (khi đổi giờ rảnh, thời lượng phiên). */
+export async function recomputeAll(student: StudentRow, reason: string) {
+  const courses = await prisma.studyPlan.findMany({ where: { studentId: student.id }, distinct: ['courseId'], select: { courseId: true } });
+  for (const c of courses) await recomputePlan(student, c.courseId, reason);
 }
 
 export async function latestPlan(studentId: string, courseId: string) {
@@ -157,7 +185,7 @@ export async function buildResult(diagnosticId: string, now = new Date()) {
   const lowest = [...mastery].sort((a, b) => a.score - b.score).slice(0, 2);
   const n = d.course.concepts.length;
   const focusChain = weak.slice(0, 3).map(nameOf);
-  const examTxt = enrollment?.examDate ? ` trước kỳ thi ${fmtDM(enrollment.examDate)}` : '';
+  const examTxt = enrollment?.examDate && enrollment.examDate > now ? ` trước kỳ thi ${fmtDM(enrollment.examDate)}` : '';
   const nextItem = plan?.items.find((i) => i.status !== 'done');
   return {
     diagnosticId: d.id, correct, total: d.items.length,

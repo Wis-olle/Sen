@@ -37,8 +37,11 @@ export function priorities(input: PlanInput): Map<string, number> {
   ]));
 }
 
-export function plan(input: PlanInput): PlanOut {
+export function plan(raw: PlanInput): PlanOut {
   const K = CONFIG.planner;
+  // Ngày thi đã qua (hoặc là hôm nay) → lập lịch như chưa có ngày thi, không thì mọi ngày đều "quá hạn" và kế hoạch rỗng
+  const passed = raw.examDate !== null && daysBetween(raw.today, raw.examDate) <= 0;
+  const input = passed ? { ...raw, examDate: null } : raw;
   const prio = priorities(input);
   const byId = new Map(input.concepts.map((c) => [c.id, c]));
   const daysToExam = input.examDate ? daysBetween(input.today, input.examDate) : null;
@@ -83,7 +86,7 @@ export function plan(input: PlanInput): PlanOut {
     reason = top.length === 2
       ? `Dồn về ${top[0].name} và ${top[1].name} vì thi sau ${daysToExam} ngày và cả hai đang dưới ${ceil}/100`
       : `Dồn về ${top[0].name} vì thi sau ${daysToExam} ngày và đang ở ${Math.round(top[0].score)}/100`;
-  } else reason = `Ưu tiên ${top[0].name} vì đang thấp nhất (${Math.round(top[0].score)}/100), chưa có ngày thi`;
+  } else reason = `Ưu tiên ${top[0].name} vì đang thấp nhất (${Math.round(top[0].score)}/100), ${passed ? 'ngày thi đã qua — hãy cập nhật ngày thi mới' : 'chưa có ngày thi'}`;
 
   return { items, reason, daysToExam, priorities: prio };
 }

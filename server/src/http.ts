@@ -1,4 +1,8 @@
+import { randomInt } from 'node:crypto';
 import type { Context } from 'hono';
+
+// Lịch, kế hoạch và nhãn giờ tính theo giờ Việt Nam; máy chủ trên mạng chạy UTC và không cho đặt biến TZ nên đặt ngay đây
+process.env.TZ = 'Asia/Ho_Chi_Minh';
 
 // Lỗi trả về UI theo hợp đồng: { error: { code, message } } + trường phụ (vd. result khi ALREADY_SUBMITTED)
 export class HttpError extends Error {
@@ -32,4 +36,8 @@ export const fmtDM = (d: Date) => {
 };
 export const isoDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: VN }).format(d); // 2026-09-20
 export const initialOf = (fullName: string) => (fullName.trim().split(/\s+/).pop() ?? '?').charAt(0).toUpperCase();
-export const shortId = (prefix: string) => `${prefix}_${Math.random().toString(36).slice(2, 8)}`;
+const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+export const shortId = (prefix: string, len = 10) => `${prefix}_${Array.from({ length: len }, () => ID_CHARS[randomInt(36)]).join('')}`;
+
+/** IP người gọi: Vercel đặt x-real-ip; chạy cục bộ thì không có. */
+export const clientIp = (c: Context) => c.req.header('x-real-ip') ?? 'local';

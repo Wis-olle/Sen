@@ -10,3 +10,6 @@ node_modules/
 *.db-journal
 server/src/generated/
 server/data/
+
+# Vercel
+.vercel

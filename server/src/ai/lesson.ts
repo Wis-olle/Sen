@@ -12,13 +12,15 @@ export type LessonRequest = {
   prereqs: Array<{ id: string; name: string; score: number }>;
   chunks: Array<{ code: string; page: number; title: string | null; text: string }>;
   memories: Array<{ kind: string; text: string; evidence: string | null }>;
+  ratings: string[]; // đánh giá gần nhất của sinh viên, mới trước
+  wrongQuestions: string[]; // câu từng làm sai ở chính khái niệm này
 };
 export type LessonOutput = { doc: LessonDoc; model: string; inputTokens: number; outputTokens: number; costUsd: number };
 
 export interface LessonProvider {
   name: string;
   /** problems: lỗi cổng bám nguồn của lần trước, để model sửa đúng chỗ khi sinh lại */
-  generateLesson(req: LessonRequest, problems?: string[]): Promise<LessonOutput>;
+  generateLesson(req: LessonRequest, problems?: string[], fast?: boolean): Promise<LessonOutput>;
 }
 
 const str = { type: 'string' };
@@ -75,6 +77,13 @@ const FORMAT: Record<string, string> = {
   exercise: 'học qua bài tập: mỗi ý đi kèm một câu hỏi nhỏ tự làm',
 };
 
+const RATING_HINT: Record<string, string> = {
+  easy: 'dễ hiểu → giữ cách trình bày này',
+  tooEasy: 'quá dễ → nâng độ khó, bớt ôn lại điều đã biết',
+  tooHard: 'quá khó → chia nhỏ từng bước, thêm ví dụ, dùng câu ngắn',
+  wrong: 'bị báo sai → bám sát từng chữ của đoạn nguồn, không suy diễn',
+};
+
 const SYSTEM = `Bạn là trợ giảng soạn MỘT bài học riêng cho MỘT sinh viên Việt Nam, viết tiếng Việt tự nhiên, xưng "bạn".
 Luật cứng (vi phạm thì bài bị loại):
 1. Chỉ dùng kiến thức có trong các ĐOẠN NGUỒN được gửi. Mỗi khối "para"/"table"/"list" nói về kiến thức môn học phải có "cite" là đúng một mã đoạn (vd "D3") lấy từ danh sách. Không bịa mã.
@@ -93,6 +102,8 @@ function lessonPrompt(r: LessonRequest, problems?: string[]) {
     `KHÁI NIỆM CẦN DẠY: ${r.concept.name} (${r.concept.chapter ?? 'không rõ chương'}) — ${r.concept.description}`,
     `TIÊN QUYẾT (id · tên · điểm 0–100): ${r.prereqs.length ? r.prereqs.map((p) => `${p.id} · ${p.name} · ${Math.round(p.score)}`).join('; ') : 'không có'}`,
     `HỒ SƠ TRÍ NHỚ: ${r.memories.length ? r.memories.map((m) => `[${m.kind}] ${m.text}`).join(' | ') : 'trống'}`,
+    r.ratings.length ? `ĐÁNH GIÁ BÀI TRƯỚC (mới trước): ${r.ratings.map((x) => RATING_HINT[x] ?? x).join('; ')}` : '',
+    r.wrongQuestions.length ? `CÂU TỪNG LÀM SAI (giảng kỹ chỗ này, ra câu kiểm tra khác cùng ý): ${r.wrongQuestions.join(' | ')}` : '',
     'ĐOẠN NGUỒN:',
     ...r.chunks.map((c) => `<${c.code} trang="${c.page}">${c.title ? c.title + ': ' : ''}${c.text}</${c.code}>`),
     problems?.length ? `LẦN TRƯỚC BỊ LOẠI VÌ: ${problems.join('; ')}. Sửa đúng các lỗi này.` : '',
@@ -101,8 +112,8 @@ function lessonPrompt(r: LessonRequest, problems?: string[]) {
 
 export const geminiProvider: LessonProvider = {
   name: 'gemini',
-  async generateLesson(req, problems) {
-    const { data, usage } = await geminiJson<LessonDoc>({ system: SYSTEM, prompt: lessonPrompt(req, problems), schema: LESSON_SCHEMA });
+  async generateLesson(req, problems, fast) {
+    const { data, usage } = await geminiJson<LessonDoc>({ system: SYSTEM, prompt: lessonPrompt(req, problems), schema: LESSON_SCHEMA, fast });
     const doc = normalizeDoc(data, req);
     return { doc, model: usage.model, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costUsd: usage.costUsd };
   },
@@ -150,10 +161,12 @@ export async function gatherLessonRequest(studentId: string, conceptId: string):
   ]);
   const prereqIds = concept.prereqs.map((p) => p.prereqId);
   const ids = [conceptId, ...prereqIds];
-  const [masteries, links, memories] = await Promise.all([
+  const [masteries, links, memories, rated, wrong] = await Promise.all([
     prisma.mastery.findMany({ where: { studentId, conceptId: { in: prereqIds } } }),
     prisma.conceptChunk.findMany({ where: { conceptId: { in: ids }, chunk: { material: { studentId } } }, include: { chunk: true } }),
     prisma.memory.findMany({ where: { studentId, active: true, conceptId: { in: ids } }, orderBy: { createdAt: 'asc' } }),
+    prisma.lesson.findMany({ where: { studentId, rating: { not: null }, concept: { courseId: concept.courseId } }, orderBy: { createdAt: 'desc' }, take: 2, select: { rating: true } }),
+    prisma.attempt.findMany({ where: { studentId, correct: false, quizItem: { conceptId } }, orderBy: { at: 'desc' }, take: 4, include: { quizItem: { select: { question: true } } } }),
   ]);
   // Đoạn của chính khái niệm trước, rồi của tiên quyết; cắt ở maxChunksPerLesson để prompt không phình theo tài liệu dài
   const own = (l: (typeof links)[number]) => (l.conceptId === conceptId ? 0 : 1);
@@ -165,6 +178,8 @@ export async function gatherLessonRequest(studentId: string, conceptId: string):
     prereqs: concept.prereqs.map((p) => ({ id: p.prereqId, name: p.prereq.name, score: masteries.find((m) => m.conceptId === p.prereqId)?.score ?? 0 })),
     chunks: chunks.map((c) => ({ code: c.code, page: c.page, title: c.title, text: c.text })),
     memories: memories.map((m) => ({ kind: m.kind, text: m.text, evidence: m.evidence })),
+    ratings: rated.map((r) => r.rating!),
+    wrongQuestions: [...new Set(wrong.map((a) => a.quizItem.question.replace(/<[^>]+>/g, '').slice(0, 160)))],
     codes: chunks.map((c) => c.code),
     hasMisconception: memories.some((m) => m.kind === 'misconception'),
   };
@@ -195,7 +210,8 @@ export async function generateLesson(lessonId: string, studentId: string, step: 
   const req = await gatherLessonRequest(studentId, (await prisma.lesson.findUniqueOrThrow({ where: { id: lessonId } })).conceptId);
   if (!req.chunks.length) throw fail(409, 'COURSE_NOT_READY', 'Khái niệm này chưa có đoạn nguồn nào để bám vào');
 
-  await checkBudget();
+  await checkBudget(studentId);
+  const started = Date.now();
   let problems: string[] | undefined;
 
   for (let attempt = 0; ; attempt++) {
@@ -203,7 +219,7 @@ export async function generateLesson(lessonId: string, studentId: string, step: 
     const t0 = Date.now();
     let out: LessonOutput;
     try {
-      out = await provider.generateLesson(req, problems);
+      out = await provider.generateLesson(req, problems, Date.now() - started > 100_000); // đã tốn nhiều thời gian → lượt sau dùng model nhanh, kẻo quá 300 s
     } catch (e) {
       await prisma.aiCall.create({ data: { id: shortId('ai'), studentId, task: 'lesson', provider: provider.name, model: '-', ok: false, durationMs: Date.now() - t0, error: String((e as HttpError)?.extra?.devHint ?? (e as Error)?.message ?? e) } });
       await prisma.lesson.update({ where: { id: lessonId }, data: { status: 'failed', error: e instanceof Error ? e.message : String(e) } });

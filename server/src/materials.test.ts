@@ -8,12 +8,11 @@ import { join } from 'node:path';
 
 const dir = mkdtempSync(join(tmpdir(), 'sen-mat-'));
 process.env.DATABASE_URL = `file:${join(dir, 't.db').replace(/\\/g, '/')}`;
-process.env.UPLOAD_DIR = join(dir, 'up');
 process.env.GEMINI_API_KEY = '';
 execSync('npx prisma db push', { env: process.env, stdio: 'ignore' });
 
 const { fixVietnamese, splitText, toChunks } = await import('./services/materials.ts');
-const { app } = await import('./index.ts');
+const { app } = await import('./app.ts');
 const { seed } = await import('../prisma/seed.ts');
 const { prisma } = await import('./db.ts');
 await seed();
@@ -39,10 +38,8 @@ test('cắt đoạn: sửa ư, bỏ số trang, bỏ trang ngắn, gộp dòng g
 test('POST /api/materials: txt → lập chỉ mục; chưa có khóa AI → báo lỗi, thử lại và xóa được', async () => {
   const login = await app.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'an@sv.utt.edu.vn', password: 'demo1234' }) });
   const cookie = login.headers.get('set-cookie')!.split(';')[0];
-  const form = new FormData();
-  form.set('courseId', 'c-net');
-  form.set('file', new File([Array(4).fill(long('gói tin')).join('\n\n')], 'bai-giang.txt'));
-  const up = await app.request('/api/materials', { method: 'POST', body: form, headers: { cookie } });
+  const post = (body: unknown) => app.request('/api/materials', { method: 'POST', body: JSON.stringify(body), headers: { cookie, 'content-type': 'application/json' } });
+  const up = await post({ courseId: 'c-net', title: 'bai-giang', kind: 'txt', pages: [{ page: 1, text: Array(4).fill(long('gói tin')).join('\n\n') }] });
   assert.equal(up.status, 202);
   const { materialId, jobId } = await up.json();
   for (let i = 0; i < 50; i++) {
@@ -55,8 +52,9 @@ test('POST /api/materials: txt → lập chỉ mục; chưa có khóa AI → bá
   assert.equal(m.status, 'failed');
   assert.equal(m.courseName, 'Mạng máy tính');
   assert.ok(m.chunkCount >= 1, 'đoạn đã được lập chỉ mục trước bước AI');
-  const bad = new FormData(); bad.set('courseId', 'c-net'); bad.set('file', new File(['x'], 'a.exe'));
-  assert.equal((await app.request('/api/materials', { method: 'POST', body: bad, headers: { cookie } })).status, 400);
+  assert.equal((await post({ courseId: 'c-net', kind: 'exe', pages: [{ page: 1, text: 'x' }] })).status, 400);
+  assert.equal((await post({ courseId: 'c-net', kind: 'pdf', pages: [{ page: 1, text: 'scan' }] })).status, 422, 'bản scan không có chữ');
+  assert.equal((await post({ courseId: 'c-net', kind: 'pdf', pages: Array(81).fill({ page: 1, text: 'x' }) })).status, 400);
   assert.equal((await app.request(`/api/materials/${materialId}/retry`, { method: 'POST', headers: { cookie } })).status, 202);
   await new Promise((r) => setTimeout(r, 300));
   assert.equal((await app.request(`/api/materials/${materialId}`, { method: 'DELETE', headers: { cookie } })).status, 200);
