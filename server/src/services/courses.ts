@@ -43,7 +43,7 @@ export async function listCourses(student: { id: string; sessionMinutes: number;
     const statusKind = status === 'processing' || status === 'mapping' ? 'running' : 'static'; // running → UI gắn vòng xoay (REVIEW-32 #22)
     const next = status === 'empty' ? { action: 'upload', href: 'app-library.html' }
       : status === 'ready' ? { action: 'diagnostic', href: `app-diagnostic.html?course=${c.id}` }
-      : status === 'studying' ? { action: 'lesson', href: nextItem ? `app-lesson.html?course=${c.id}&concept=${nextItem.conceptId}` : `app-diagnostic.html?course=${c.id}` }
+      : status === 'studying' ? (nextItem ? { action: 'lesson', href: `app-lesson.html?course=${c.id}&concept=${nextItem.conceptId}` } : { action: 'practice', href: `app-practice.html?course=${c.id}` })
       : { action: 'wait', href: 'app-library.html' };
     return {
       id: c.id, code: c.code, name: c.name, lecturer: c.lecturer, term: c.term,

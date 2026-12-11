@@ -264,7 +264,7 @@
       pages.push({ page: n, text: tc.items.map(i => (i.str || '') + (i.hasEOL ? '\n' : '')).join('') });
       if (n % 5 === 0 || n === last) step(`Đang đọc trang ${n}/${last}`);
     }
-    doc.destroy();
+    doc.loadingTask.destroy();
     if (last < Math.min(to, doc.numPages)) SEN.toast(`Lấy trang ${from}–${last}; mỗi lần tối đa 80 trang`, 'info');
     return pages;
   }

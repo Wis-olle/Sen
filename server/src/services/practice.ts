@@ -34,7 +34,7 @@ export async function getPractice(student: StudentRow, courseId: string, opts: {
   const due = (r: (typeof rows)[number]) => !r.attempts[0] || !r.attempts[0].correct || now.getTime() - r.attempts[0].at.getTime() > DAY;
   let made: string[] = [];
   let aiError: string | null = null;
-  if (opts.fresh || rows.filter(due).length < SIZE) {
+  if (opts.fresh || rows.filter(due).length < 3) {
     const concepts = await prisma.concept.findMany({ where: { courseId, chunks: { some: {} } }, orderBy: { ord: 'asc' } });
     if (!concepts.length) throw fail(409, 'COURSE_NOT_READY', 'Môn chưa có bản đồ kiến thức. Tải tài liệu ở Kho học liệu trước.');
     const target = opts.conceptId ? [opts.conceptId] : [...concepts].sort((a, b) => score(a.id) - score(b.id)).slice(0, 3).map((c) => c.id);

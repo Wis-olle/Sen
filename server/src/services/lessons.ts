@@ -119,8 +119,9 @@ export async function answerLesson(student: StudentRow, lessonId: string, answer
   const c = g.concepts[0];
 
   // buổi của khái niệm này trong kế hoạch → đã học hôm nay
-  const item = (await latestPlan(student.id, lesson.concept.courseId))?.items.find((i) => i.status !== 'done' && i.conceptId === lesson.conceptId);
   const today = new Date(now); today.setHours(0, 0, 0, 0);
+  const mine = ((await latestPlan(student.id, lesson.concept.courseId))?.items ?? []).filter((i) => i.conceptId === lesson.conceptId);
+  const item = mine.some((i) => i.status === 'done' && i.date >= today) ? undefined : mine.find((i) => i.status !== 'done'); // làm lại trong ngày không tính thêm buổi
   if (item) await prisma.planItem.update({ where: { id: item.id }, data: { status: 'done', date: today, lessonId } });
 
   const still = isWeak(c.to);

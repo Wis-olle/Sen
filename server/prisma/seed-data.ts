@@ -106,7 +106,7 @@ export const LESSON_AN: LessonDoc = {
     ] },
     { key: 'prereq', title: 'Ôn nhanh tiên quyết: Câu lệnh điều kiện', tag: 'bạn đang {{c3}}/100', blocks: [
       { type: 'para', html: 'Vòng lặp sống bằng một biểu thức điều kiện, y hệt <code>if</code>. Nhớ hai điều: <code>==</code> là so sánh, <code>=</code> là gán; và trong C mọi giá trị khác 0 đều được coi là đúng.', cite: 'D3' },
-      { type: 'para', html: 'Bạn từng đánh giá bài Câu lệnh điều kiện là “dễ hiểu”, nên bài hôm nay không giảng lại từ đầu, chỉ dùng lại. <a href="#" data-soon>Ôn lại 5 phút</a>' },
+      { type: 'para', html: 'Bạn từng đánh giá bài Câu lệnh điều kiện là “dễ hiểu”, nên bài hôm nay không giảng lại từ đầu, chỉ dùng lại.' },
     ] },
     { key: 'explain', title: 'Giải thích', blocks: [
       { type: 'para', html: 'Một vòng <code>for</code> có <b>ba thành phần</b> cách nhau bởi dấu chấm phẩy: khởi tạo chạy đúng một lần, điều kiện được kiểm tra <b>trước</b> mỗi vòng, bước nhảy chạy <b>sau</b> mỗi vòng.', cite: 'D4' },

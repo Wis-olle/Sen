@@ -93,6 +93,7 @@
         <div><p class="eyebrow">Kế hoạch tuần · phiên bản <span id="phVer">–</span><span id="phExam"></span></p><p class="sub">Tự tính lại khi bạn trễ, làm sai quiz hay đổi ngày thi.</p></div>
         <div class="ph-actions">
           <div class="seg" role="tablist" aria-label="Chọn tuần"><button type="button" role="tab" class="is-on" data-week="0" aria-selected="true">Tuần này</button><button type="button" role="tab" data-week="1" aria-selected="false">Tuần thi</button></div>
+          <span id="pickSlot"></span>
           <a class="btn btn-dark btn-sm" href="app-lesson.html" id="btnToday">Học mục tiếp theo<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
         </div>
       </div>
@@ -108,8 +109,7 @@
           <span class="tag tag--soft" id="weekLbl"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg></span>
           <span class="sp"></span>
           <div class="cal-legend" style="padding:0">
-            <span><i style="background:repeating-linear-gradient(-45deg,var(--cream) 0 3px,#f6ebd2 3px 6px)"></i>Lên lớp</span>
-            <span><i style="border:1.5px dashed var(--amber-soft);background:#fffdf8"></i>Giờ rảnh</span>
+              <span><i style="border:1.5px dashed var(--amber-soft);background:#fffdf8"></i>Giờ rảnh</span>
             <span><i style="background:var(--white);border-left:3px solid var(--amber);border-radius:2px"></i>Mục kế hoạch</span>
           </div>
         </div>
@@ -169,8 +169,8 @@
     WEEKS = p.weeks.map(w => ({ lbl: w.label, dates: w.dates, today: w.today, cls: {}, free: w.free }));
     ITEMS = p.items.map(it => ({ w: it.week, d: it.day, s: it.slot, k: it.conceptName, a: short(it.conceptName), min: it.minutes, st: it.status, t: it.time, href: it.href }));
     if (p.exam) ITEMS.push({ w: p.exam.week, d: p.exam.day, s: 0, k: p.exam.label, st: 'exam', t: [fmtDM(p.exam.date), p.exam.room].filter(Boolean).join(' · ') });
-    $('#phVer').textContent = ver;
-    $('#phExam').textContent = p.daysToExam != null && p.daysToExam >= 0 ? ` · thi ${p.courseName} còn ${p.daysToExam} ngày` : ` · ${p.courseName}`;
+    $('#phVer').textContent = ver || 'chưa có';
+    $('#phExam').textContent = p.daysToExam != null && p.daysToExam >= 0 ? ` · thi ${p.courseName} còn ${p.daysToExam} ngày` : ` · ${p.courseName}${p.examPassed ? ' · ngày thi đã qua' : ''}`;
     $$('.seg [data-week]')[1].textContent = p.exam && p.exam.week === 1 ? 'Tuần thi' : 'Tuần sau';
     $('#subItems').textContent = `mỗi buổi ${p.sessionMinutes}′`;
     const times = [...new Set(p.items.filter(i => i.status !== 'done').map(i => i.time).filter(Boolean))].slice(0, 2);
@@ -185,16 +185,16 @@
     $('#delta').hidden = !p.delta.length;
     $('#vers').innerHTML = p.versions.slice(0, 5).map((v, i) => `<li class="ver${i ? '' : ' is-cur'}"><i>${v.version}</i><div><b>${esc(v.reason.length > 70 ? v.reason.slice(0, 68) + '…' : v.reason)}</b><small>${esc(v.label)} · ${v.itemCount} mục cả kỳ</small></div></li>`).join('');
     $('#examLbl').textContent = 'Ngày thi ' + p.courseName;
-    $('#exam').value = p.examDate || '';
+    $('#exam').value = p.examPassed ? '' : p.examDate || '';
     $('#exam').min = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
   }
   async function load(animate) {
     course = course || await A.course();
-    if (!course) return;
+    if (!course) { $('#reason').textContent = 'Bạn chưa có môn học nào. Thêm môn trong Học kỳ của tôi để hệ thống xếp lịch.'; $('#btnToday').hidden = true; return; }
     try { apply(await A.api('/api/courses/' + encodeURIComponent(course) + '/plan')); render(animate); }
     catch (e) { SEN.toast(e.message, 'triangle-alert'); }
   }
-  load(false);
+  load(false); A.coursePicker($('#pickSlot'));
   $$('.seg [data-week]').forEach(b => b.addEventListener('click', () => { week = +b.dataset.week; $$('.seg button').forEach(x => { x.classList.toggle('is-on', x === b); x.setAttribute('aria-selected', x === b); }); render(true); }));
   /* đổi ngày thi: máy chủ tính phiên bản mới; thẻ lý do nháy viền, số liệu đếm lại (motion.js C2) */
   $('#btnExam').addEventListener('click', async () => {

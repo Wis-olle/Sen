@@ -43,8 +43,9 @@ export const CONFIG = {
     conceptsMax: 14,
   },
   ai: {
-    model: 'gemini-flash-latest', // bài học — viết dài, cần chất lượng (~60 s ở free tier); đổi bằng GEMINI_MODEL
+    model: 'gemini-3.6-flash', // bài học + bản đồ: viết dài, cần chất lượng. Không dùng bí danh -latest vì bản mới nhất hay báo quá tải (503); đổi ở màn Cấu hình AI hoặc GEMINI_MODEL
     fastModel: 'gemini-flash-lite-latest', // đề chẩn đoán, trợ giảng (~5 s); bản đồ dùng model chính vì lite xếp thứ tự kém; đổi bằng GEMINI_FAST_MODEL
+    spareModel: 'gemini-3.1-flash-lite', // bản cũ hơn, ít người dùng hơn nên thường còn chỗ khi hai model trên báo 503
     price: { inPerM: 0.3, outPerM: 2.5 }, // USD / 1 triệu token, giá niêm yết Gemini Flash — chỉ để ước tính, free tier thực trả 0
     maxChunksPerLesson: 8,
     dailyBudgetUsd: 5,

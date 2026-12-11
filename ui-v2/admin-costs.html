@@ -148,7 +148,7 @@
   const tip = document.createElement('div'); tip.className = 'tip'; document.body.appendChild(tip);
   const showTip = (el, html) => { const r = el.getBoundingClientRect(); tip.innerHTML = html; tip.style.left = (r.left + r.width / 2 + scrollX) + 'px'; tip.style.top = (r.top + scrollY) + 'px'; tip.classList.add('show'); };
   const hideTip = () => tip.classList.remove('show');
-  const TASK = { concept_map: 'Rút bản đồ', diagnostic: 'Sinh chẩn đoán', lesson: 'Sinh bài học', tutor: 'Trợ giảng' };
+  const TASK = { concept_map: 'Rút bản đồ', diagnostic: 'Sinh chẩn đoán', lesson: 'Sinh bài học', tutor: 'Trợ giảng', practice: 'Câu luyện tập', prompt_test: 'Kiểm thử prompt' };
   const COLORS = ['var(--blue)', 'var(--ok)', 'var(--amber-deep)', 'var(--danger)'];
   let D = null, range = 'today', first = true;
   const f = { task: 'all', who: 'all', st: 'all' };

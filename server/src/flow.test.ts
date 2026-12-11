@@ -347,10 +347,12 @@ test('làm sai hết bài: làm lại được, buổi đã học được đán
   assert.equal(r1.status, 200, JSON.stringify(r1.body));
   const c = (await call('/api/courses', { cookie })).body.courses.find((x: any) => x.id === 'c-lang');
   assert.ok(c.plan.doneCount >= 1, 'đã học thì phải đếm');
+  const doneAfterOne = c.plan.doneCount;
   let to = 0;
   for (let i = 0; i < 8; i++) { const r = await call('/api/lessons/les_an_c3/answers', { cookie, body: { answers: ans(true) } }); assert.equal(r.status, 200); to = r.body.mastery.to; }
   assert.ok(to > r1.body.mastery.to && to <= 60, `làm lại chỉ lên tới ngưỡng, được ${to}`);
   assert.equal((await call('/api/lessons/les_an_c3', { cookie })).body.answered.correct, 3);
+  assert.equal((await call('/api/courses', { cookie })).body.courses.find((x: any) => x.id === 'c-lang').plan.doneCount, doneAfterOne, 'làm lại không đếm thêm buổi');
   const again = await call('/api/lessons', { cookie, body: { courseId: 'c-lang', conceptId: 'c3', fresh: true } });
   assert.equal(again.status, 202, 'đã làm kiểm tra thì xin được bài mới');
   await new Promise((r) => setTimeout(r, 400));

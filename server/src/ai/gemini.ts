@@ -20,7 +20,7 @@ export async function gemini(opts: GeminiOpts): Promise<{ text: string; usage: A
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw fail(502, 'AI_UPSTREAM_ERROR', STUDENT_MSG, { devHint: 'Chưa có GEMINI_API_KEY (server/.env hoặc biến môi trường trên Vercel)' });
   const { model, fastModel } = await getSettings();
-  const chain = [...new Set(opts.fast ? [fastModel, model] : [model, fastModel])];
+  const chain = [...new Set(opts.fast ? [fastModel, CONFIG.ai.spareModel, model] : [model, fastModel, CONFIG.ai.spareModel])];
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: opts.system }] },
     contents: [...(opts.history ?? []).map((h) => ({ role: h.role, parts: [{ text: h.text }] })), { role: 'user', parts: [{ text: opts.prompt }] }],
@@ -39,7 +39,7 @@ export async function gemini(opts: GeminiOpts): Promise<{ text: string; usage: A
       try {
         res = await fetch(`${BASE}/${m}:generateContent`, {
           method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body,
-          signal: AbortSignal.timeout(m === fastModel ? 60_000 : opts.timeoutMs ?? 110_000),
+          signal: AbortSignal.timeout(opts.fast ? 25_000 : m !== model ? 60_000 : opts.timeoutMs ?? 110_000),
         });
         j = await res.json().catch(() => ({}));
       } catch (e) {

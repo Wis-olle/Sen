@@ -184,7 +184,7 @@
         <div class="mrow">
           <p class="sub">Mỗi nút là một khái niệm, tô theo mức thành thạo 0–100 — <b>người sửa luôn thắng</b>.</p>
           <div class="mact">
-            <button class="pick" type="button" data-soon><svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg><span id="pickLbl">Đang tải…</span><svg class="ic chev" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+            <span id="pickSlot"></span>
             <a class="btn btn-dark btn-sm" href="app-diagnostic.html" id="btnDiag">Làm bài chẩn đoán<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
           </div>
         </div>
@@ -210,9 +210,9 @@
           <h2 class="gtitle">Đang tải bản đồ…</h2>
           <span class="sp"></span>
           <div class="tools" role="toolbar" aria-label="Sửa bản đồ">
-            <button type="button" data-soon data-ic="plus">Thêm</button>
-            <button type="button" data-soon data-ic="link">Nối</button>
-            <button type="button" data-soon data-ic="git-merge">Gộp</button>
+            <button type="button" id="tAdd" data-ic="plus">Thêm</button>
+            <button type="button" id="tLink" data-ic="link">Nối</button>
+            <button type="button" id="tMerge" data-ic="git-merge">Gộp</button>
             <button type="button" class="danger" id="tDelete" data-ic="trash">Xóa</button>
           </div>
         </div>
@@ -255,10 +255,28 @@
   </aside>
 </div>
 
+<dialog class="dlg" id="dlgAdd">
+  <form method="dialog" class="dlg-in">
+    <h2>Thêm khái niệm</h2>
+    <div style="display:grid;gap:14px;margin-top:14px">
+      <label class="fld">Tên<input class="in" id="addName" maxlength="80" required /></label>
+      <label class="fld">Mô tả ngắn<input class="in" id="addDesc" maxlength="400" placeholder="Giúp hệ thống tìm đúng đoạn trong tài liệu" /></label>
+      <label class="fld">Cần học trước<select class="in" id="addPre"></select></label>
+    </div>
+    <div class="dlg-acts"><button class="btn btn-ghost btn-sm" value="cancel" formnovalidate>Hủy</button><button class="btn btn-dark btn-sm" value="ok">Thêm</button></div>
+  </form>
+</dialog>
+<dialog class="dlg" id="dlgPick">
+  <form method="dialog" class="dlg-in">
+    <h2 id="pkTitle"></h2><p id="pkText"></p>
+    <label class="fld" style="margin-top:14px"><span id="pkLbl"></span><select class="in" id="pkSel"></select></label>
+    <div class="dlg-acts"><button class="btn btn-ghost btn-sm" value="cancel">Hủy</button><button class="btn btn-dark btn-sm" value="ok" id="pkOk"></button></div>
+  </form>
+</dialog>
 <dialog class="dlg" id="dlgDelete">
   <form method="dialog" class="dlg-in">
     <h2>Xóa khái niệm “<span id="dlgName"></span>”?</h2>
-    <p>Các nét nối tiên quyết tới nó sẽ bị gỡ. Bài học và câu hỏi đã sinh vẫn được giữ trong lịch sử. Thao tác này ghi <b>source = human</b>.</p>
+    <p>Bài học, câu hỏi và mức thành thạo của khái niệm này cũng bị xóa. Các khái niệm phía sau được nối thẳng về tiên quyết của nó.</p>
     <div class="dlg-acts"><button class="btn btn-ghost btn-sm" value="cancel">Giữ lại</button><button class="btn btn-danger btn-sm" value="ok">Xóa khái niệm</button></div>
   </form>
 </dialog>
@@ -424,7 +442,7 @@
       return `<li class="${ok ? 'ok' : 'no'}"><button type="button" data-go="${k}">${short(p)}</button><span class="m">${p.m}</span>${SEN.ic(ok ? 'check' : 'x')}</li>`;
     }).join('') : '<li class="none">Khái niệm gốc — không cần học trước</li>';
     $('#selNotes').innerHTML = `<span class="tag">${SEN.ic('history')}${c.h}</span>`
-      + c.s.map(([d, p]) => `<button class="cite" type="button" data-soon>[${d}] tr. ${p}</button>`).join('');
+      + c.s.map(([d, p]) => `<span class="cite" style="cursor:default">[${d}] tr. ${p}</span>`).join('');
     if (rm || !animate) return;
     const g = $(`.node[data-id="${id}"]`, gN);
     if (g) {
@@ -487,6 +505,30 @@
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); done(true); } if (e.key === 'Escape') done(false); });
     inp.addEventListener('blur', () => done(true));
   });
+  /* thêm / nối / gộp: gọi API rồi tải lại bản đồ (vị trí nút tự xếp lại) */
+  const oops = e => SEN.toast(e.message, 'triangle-alert');
+  const optsFor = skip => Object.entries(C).filter(([k]) => k !== skip).map(([k, c]) => `<option value="${A.esc(k)}">${A.esc(c.n)}</option>`).join('');
+  const dAdd = $('#dlgAdd'), dPick = $('#dlgPick');
+  $('#tAdd').addEventListener('click', () => {
+    if (!course) return SEN.toast('Thêm môn học trước đã', 'info');
+    dAdd.querySelector('form').reset(); $('#addPre').innerHTML = '<option value="">Không cần gì trước</option>' + optsFor(null); if (sel) $('#addPre').value = sel; dAdd.showModal();
+  });
+  dAdd.addEventListener('close', async () => {
+    if (dAdd.returnValue !== 'ok') return;
+    try { const r = await A.api('/api/courses/' + encodeURIComponent(course) + '/concepts', { method: 'POST', body: { name: $('#addName').value, description: $('#addDesc').value, prereqId: $('#addPre').value || undefined } }); sel = r.id; await load(); SEN.toast(r.sourceCount ? `Đã thêm, gắn ${r.sourceCount} đoạn nguồn` : 'Đã thêm, nhưng chưa tìm thấy đoạn nào nói về khái niệm này', 'check'); } catch (e) { oops(e); }
+  });
+  let picking = null;
+  const pick = (mode, title, text, lbl, ok) => { if (!sel || Object.keys(C).length < 2) return SEN.toast('Cần ít nhất hai khái niệm', 'info'); picking = mode; $('#pkTitle').textContent = title; $('#pkText').textContent = text; $('#pkLbl').textContent = lbl; $('#pkOk').textContent = ok; $('#pkSel').innerHTML = optsFor(sel); dPick.showModal(); };
+  $('#tLink').addEventListener('click', () => sel && pick('link', `Nối “${C[sel].n}”`, 'Chọn khái niệm phải học trước. Nếu hai khái niệm đang nối thì thao tác này gỡ nét nối.', 'Cần học trước', 'Nối hoặc gỡ'));
+  $('#tMerge').addEventListener('click', () => sel && pick('merge', `Gộp “${C[sel].n}”`, 'Đoạn nguồn, bài học và câu hỏi dồn sang khái niệm bạn chọn. Không hoàn tác được.', 'Gộp vào', 'Gộp'));
+  dPick.addEventListener('close', async () => {
+    if (dPick.returnValue !== 'ok') return;
+    const id = sel, to = $('#pkSel').value, p = '/api/concepts/' + encodeURIComponent(id);
+    try {
+      if (picking === 'link') { const r = await A.api(p + '/prereqs', { method: 'POST', body: { prereqId: to } }); await load(); SEN.toast(r.linked ? 'Đã nối' : 'Đã gỡ nét nối', 'check'); }
+      else { await A.api(p + '/merge', { method: 'POST', body: { intoId: to } }); sel = to; await load(); SEN.toast('Đã gộp khái niệm', 'check'); }
+    } catch (e) { oops(e); }
+  });
   const dlg = $('#dlgDelete');
   const askDelete = () => { $('#dlgName').textContent = C[sel].n; dlg.showModal(); };
   $('#btnDelete').addEventListener('click', askDelete); $('#tDelete').addEventListener('click', askDelete);
@@ -530,7 +572,7 @@
   }
   async function load() {
     course = course || await A.course();
-    if (!course) { $('.gtitle').textContent = 'Chưa có môn học'; return; }
+    if (!course) { $('.gtitle').textContent = 'Chưa có môn học'; $('#mapEmpty').innerHTML = 'Bạn chưa có môn nào. <a class="link-arrow" href="app-term.html?add=1">Thêm môn học</a>'; $('#mapEmpty').hidden = false; return; }
     try { map = await A.api('/api/courses/' + encodeURIComponent(course) + '/map'); }
     catch (e) { SEN.toast(e.message, 'triangle-alert'); return; }
     C = {}; E = [];
@@ -543,7 +585,6 @@
       k.prereqs.forEach(p => E.push([p, k.id]));
     });
     $('.gtitle').textContent = `${map.courseName} · ${map.concepts.length} khái niệm`;
-    $('#pickLbl').textContent = map.courseName;
     $('#graph').setAttribute('aria-label', `Đồ thị ${map.concepts.length} khái niệm môn ${map.courseName} với quan hệ tiên quyết`);
     const dg = $('#btnDiag');
     dg.href = 'app-diagnostic.html?course=' + encodeURIComponent(course);
@@ -555,7 +596,7 @@
     draw(); show(sel, false);
   }
   async function boot() {
-    await load();
+    await load(); A.coursePicker($('#pickSlot'));
     if (!sel) return;
     if (rm) return;
     const paths = $$('.eg .edge', gE);

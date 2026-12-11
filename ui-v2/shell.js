@@ -100,7 +100,7 @@
 
     const s = m && (m.student || m);
     if (!s || !s.fullName) return;
-    const short = s.fullName.trim().split(/\s+/).pop(), ini = (s.initial || short[0] || '').toUpperCase();
+    const short = s.role === 'admin' ? s.fullName : s.fullName.trim().split(/\s+/).pop(), ini = (s.initial || short[0] || '').toUpperCase();
     const set = (sel, v) => { const el = $(sel); if (el && v) el.textContent = v; };
     set('.sb-user b', s.fullName);
     set('.sb-user small', s.role === 'admin' ? s.email : [s.studentCode, s.cohort].filter(Boolean).join(' · '));
