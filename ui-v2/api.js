@@ -76,10 +76,26 @@
     return t.innerHTML;
   }
 
-  /* Môn đang xem: ?course= trên URL, không có thì môn đang học (GET /api/me activeCourseId). Gọi sau khi shell.js đã nạp. */
-  const course = async () => param('course') || ((await (window.SEN && SEN.me)) || {}).activeCourseId || null;
+  /* Môn đang xem: ?course= trên URL → môn vừa xem trong phiên → môn mặc định của máy chủ. Gọi sau khi shell.js đã nạp. */
+  const KEY = 'sen.courseId';
+  const store = { get() { try { return sessionStorage.getItem(KEY); } catch (_) { return null; } }, set(v) { try { v ? sessionStorage.setItem(KEY, v) : sessionStorage.removeItem(KEY); } catch (_) {} } };
+  const course = async () => {
+    const p = param('course');
+    if (p) { store.set(p); return p; }
+    return store.get() || ((await (window.SEN && SEN.me)) || {}).activeCourseId || null;
+  };
 
-  window.SEN_API = { api, poll, param, safe, esc, ApiError, course };
+  /* Ô chọn môn đặt vào el; chỉ hiện khi có từ hai môn. Đổi môn → nạp lại trang với ?course=. */
+  async function coursePicker(el) {
+    if (!el) return;
+    const [{ courses }, cur] = await Promise.all([api('/api/courses'), course()]).catch(() => [{ courses: [] }]);
+    if (cur && courses.length && !courses.some(c => c.id === cur)) { store.set(null); location.replace(location.pathname); return; } // môn đã bị xóa
+    if (courses.length < 2) return;
+    el.innerHTML = '<select class="in in-sm" aria-label="Chọn môn học">' + courses.map(c => '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>';
+    el.firstChild.addEventListener('change', e => { location.href = location.pathname + '?course=' + encodeURIComponent(e.target.value); });
+  }
+
+  window.SEN_API = { api, poll, param, safe, esc, ApiError, course, coursePicker, setCourse: store.set };
 
   /* Tự kiểm (mở console): SEN_API.check() — im lặng nếu bộ lọc HTML còn đúng */
   window.SEN_API.check = () => {

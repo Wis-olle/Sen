@@ -394,7 +394,8 @@ select.in{cursor:pointer}
 @keyframes spin{to{transform:rotate(1turn)}}
 /* ô tìm kiếm + chuông: bảng thả xuống */
 .search input{border:0;background:transparent;font:inherit;color:var(--ink);width:100%;outline:none}
-.search{position:relative}
+.search{position:relative;overflow:visible}
+.me-wrap .menu a[hidden]{display:none}
 .drop-list{position:absolute;left:0;right:0;top:calc(100% + 8px);min-width:280px;background:var(--white);border:1px solid var(--line-2);border-radius:16px;box-shadow:var(--shadow-float);padding:6px;z-index:50;white-space:normal}
 .bell-wrap{position:relative}
 .bell-wrap .drop-list{left:auto;right:0;width:min(340px,calc(100vw - 32px))}

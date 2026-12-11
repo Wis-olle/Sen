@@ -10,7 +10,7 @@
   const body = document.body, page = body.dataset.page || '', role = body.dataset.role || 'student';
   // motion.js: cấu hình họ chuyển động + 'vào ấm' (đến từ màn app khác cùng origin → sidebar đứng yên, chỉ nội dung đổi)
   let M = {}; try { M = JSON.parse(localStorage.getItem('sen.motion2') || '{}'); } catch (_) { } // khóa v2: bỏ lựa chọn cũ, mặc định bật hết
-  let warm = false; try { const ref = document.referrer && new URL(document.referrer); warm = M.e1 !== false && !!ref && ref.origin === location.origin && /\/(app|admin)-[a-z]+(\.html)?$/.test(ref.pathname); } catch (_) { }
+  let warm = false; try { const ref = document.referrer && new URL(document.referrer); warm = M.e1 !== false && !!ref && ref.origin === location.origin && /\/(app|admin)-[a-z-]+(\.html)?$/.test(ref.pathname); } catch (_) { }
   const ic = (n, cls = 'ic') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 
   /* ---------- sprite icon (Lucide, ISC) ---------- */
@@ -32,19 +32,19 @@
       { k: 'tutor', l: 'Trợ giảng', i: 'message-circle', h: 'app-tutor.html' },
     ],
     studentMore: [
-      { k: 'practice', l: 'Luyện tập', i: 'puzzle', soon: true },
-      { k: 'progress', l: 'Tiến độ', i: 'chart-column', soon: true },
-      { k: 'term', l: 'Học kỳ của tôi', i: 'calendar-sync', soon: true },
+      { k: 'practice', l: 'Luyện tập', i: 'puzzle', h: 'app-practice.html' },
+      { k: 'progress', l: 'Tiến độ', i: 'chart-column', h: 'app-progress.html' },
+      { k: 'term', l: 'Học kỳ của tôi', i: 'calendar-sync', h: 'app-term.html' },
     ],
     admin: [
-      { k: 'users', l: 'Người dùng', i: 'users', soon: true },
-      { k: 'config', l: 'Cấu hình AI', i: 'sliders-horizontal', soon: true },
+      { k: 'users', l: 'Người dùng', i: 'users', h: 'admin-users.html' },
+      { k: 'config', l: 'Cấu hình AI', i: 'sliders-horizontal', h: 'admin-config.html' },
       { k: 'costs', l: 'Chi phí & nhật ký', i: 'receipt', h: 'admin-costs.html' },
-      { k: 'prompt-tests', l: 'Kiểm thử prompt', i: 'flask-conical', soon: true },
-      { k: 'reports', l: 'Bài bị báo sai', i: 'flag', soon: true },
+      { k: 'prompt-tests', l: 'Kiểm thử prompt', i: 'flask-conical', h: 'admin-prompt-tests.html' },
+      { k: 'reports', l: 'Bài bị báo sai', i: 'flag', h: 'admin-reports.html' },
     ],
   };
-  const USER = role === 'admin' ? { av: 'ad', ini: 'Q', name: 'Quản trị', sub: 'admin@utt.edu.vn', short: 'Quản trị' } : { av: 'a', ini: 'A', name: 'Nguyễn Văn An', sub: 'UTT-CN-01 · K64', short: 'An' };
+  const USER = role === 'admin' ? { av: 'ad', ini: 'Q', name: 'Quản trị', sub: '', short: 'Quản trị' } : { av: 'a', ini: '', name: '…', sub: '', short: '…' }; // /api/me ghi đè
   const LOTUS = '<svg viewBox="0 0 32 32" fill="none" stroke="#1d1d1d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 27c-6.5 0-10-4.2-10-9.5 0-3 1.4-5.4 3.2-7.3.6 2.4 1.9 4 3.6 4.9C12.5 11.6 14 8 16 5c2 3 3.5 6.6 3.2 10.1 1.7-.9 3-2.5 3.6-4.9C24.6 12.1 26 14.5 26 17.5 26 22.8 22.5 27 16 27Z" fill="#fff6e5"/><path d="M16 27V15"/></svg>';
   // thẻ doodle đáy sidebar — đổi theo màn để không lặp hình
   const PROMO = {
@@ -70,11 +70,11 @@
   </div><div class="sb-backdrop"></div>`;
   if (tb) tb.innerHTML = `<button class="ibtn tb-burger" type="button" aria-label="Mở menu">${ic('menu')}</button>
     <h1>${body.dataset.title || 'Sen'}</h1><span class="sp"></span>
-    <div class="search" role="search" data-soon>${ic('search')}Tìm khái niệm, tài liệu…</div>
+    ${role === 'admin' ? '' : `<div class="search" role="search">${ic('search')}<input type="search" id="tbq" placeholder="Tìm khái niệm, tài liệu" aria-label="Tìm khái niệm, tài liệu" autocomplete="off" /><div class="drop-list" id="tbqList" hidden></div></div>`}
     ${role === 'admin' ? `<span class="tag tag--ink">${ic('shield-check')}Quản trị</span>` : ''}
-    <button class="ibtn tb-bell" type="button" aria-label="Thông báo, 2 chưa đọc" data-soon>${ic('bell')}<span class="pip">2</span></button>
+    ${role === 'admin' ? '' : `<div class="bell-wrap"><button class="ibtn tb-bell" type="button" aria-label="Thông báo" aria-expanded="false">${ic('bell')}<span class="pip" hidden></span></button><div class="drop-list" id="bellList" hidden></div></div>`}
     <div class="me-wrap" style="position:relative"><button class="me" type="button" aria-haspopup="menu" aria-expanded="false"><span class="av ${USER.av}">${USER.ini}</span><span class="nm">${USER.short}</span>${ic('chevron-down', 'ic chev')}</button>
-      <div class="menu" role="menu"><a href="#" data-soon>${ic('user-round')}Hồ sơ</a><a href="#" data-soon>${ic('bell')}Thông báo</a><a href="#" data-soon>${ic('shield-check')}Dữ liệu của tôi</a><hr><a href="login.html">${ic('log-out')}Đăng xuất</a></div></div>`;
+      <div class="menu" role="menu">${role === 'admin' ? '' : `<a href="app-term.html#ho-so">${ic('user-round')}Hồ sơ học tập</a><a href="app-term.html#du-lieu">${ic('shield-check')}Dữ liệu của tôi</a><hr>`}<a href="login.html">${ic('log-out')}Đăng xuất</a></div></div>`;
 
   /* ---------- hành vi ---------- */
   const app = $('.app');
@@ -88,16 +88,22 @@
 
   /* ---------- điểm động duy nhất của shell: GET /api/me (hợp đồng §3.3) ----------
      Shell dựng bằng giá trị mặc định trước, /api/me về thì ghi đè textContent của phần tử lá.
-     Không chuyển màn khi 401 ở đây — các màn ngoài luồng demo vẫn xem được dữ liệu mẫu; việc
-     chuyển login.html do chính lời gọi API của từng màn lo. */
-  SEN.me = fetch('/api/me', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null);
+     Chưa đăng nhập (401) → về trang đăng nhập. */
+  SEN.me = fetch('/api/me', { credentials: 'same-origin' }).then(r => {
+    if (r.status === 401) location.replace('login.html');
+    return r.ok ? r.json() : null;
+  }).catch(() => null);
+  SEN.me.then(m => { // vào nhầm khu: sinh viên mở trang quản trị hoặc ngược lại
+    if (m && (m.role === 'admin') !== (role === 'admin')) location.replace(m.role === 'admin' ? 'admin-costs.html' : 'app-dashboard.html');
+  });
   SEN.me.then(m => {
+
     const s = m && (m.student || m);
     if (!s || !s.fullName) return;
     const short = s.fullName.trim().split(/\s+/).pop(), ini = (s.initial || short[0] || '').toUpperCase();
     const set = (sel, v) => { const el = $(sel); if (el && v) el.textContent = v; };
     set('.sb-user b', s.fullName);
-    set('.sb-user small', [s.studentCode, s.cohort].filter(Boolean).join(' · '));
+    set('.sb-user small', s.role === 'admin' ? s.email : [s.studentCode, s.cohort].filter(Boolean).join(' · '));
     set('.me .nm', short);
     $$('.sb-user .av, .me .av').forEach(a => { a.textContent = ini; });
   });
@@ -106,8 +112,37 @@
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href="login.html"]'); if (!a) return;
     e.preventDefault();
+    try { sessionStorage.clear(); } catch (_) {}
     fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(() => {}).then(() => { location.href = 'login.html'; });
   });
+
+  /* ---------- tìm kiếm + chuông (sinh viên) ---------- */
+  const escT = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const tbq = $('#tbq'), tbl = $('#tbqList');
+  if (tbq) {
+    let t, seq = 0;
+    tbq.addEventListener('input', () => {
+      clearTimeout(t); const q = tbq.value.trim(), n = ++seq;
+      if (q.length < 2) { tbl.hidden = true; return; }
+      t = setTimeout(async () => {
+        const r = await fetch('/api/search?q=' + encodeURIComponent(q), { credentials: 'same-origin' }).then(x => x.ok ? x.json() : { results: [] }).catch(() => ({ results: [] }));
+        if (n !== seq) return;
+        tbl.innerHTML = r.results.map(x => `<a href="${escT(x.href)}">${ic(x.kind === 'concept' ? 'waypoints' : 'file-text')}<span>${escT(x.title)}<small>${escT(x.sub)}</small></span></a>`).join('') || '<p>Không thấy gì khớp.</p>';
+        tbl.hidden = false;
+      }, 220);
+    });
+    tbq.addEventListener('keydown', e => { if (e.key === 'Escape') tbl.hidden = true; if (e.key === 'Enter') { const a = tbl.querySelector('a'); if (a && !tbl.hidden) location.href = a.href; } });
+  }
+  const bell = $('.tb-bell'), bl = $('#bellList');
+  if (bell) {
+    fetch('/api/notifications', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { items: [] }).catch(() => ({ items: [] })).then(({ items }) => {
+      const pip = bell.querySelector('.pip');
+      pip.hidden = !items.length; pip.textContent = items.length; bell.setAttribute('aria-label', items.length ? `Thông báo, ${items.length} mục` : 'Không có thông báo');
+      bl.innerHTML = items.map(x => `<a href="${escT(x.href)}">${ic(x.icon)}<span>${escT(x.title)}<small>${escT(x.sub)}</small></span></a>`).join('') || '<p>Không có gì mới.</p>';
+    });
+    bell.addEventListener('click', e => { e.stopPropagation(); bl.hidden = !bl.hidden; bell.setAttribute('aria-expanded', !bl.hidden); });
+  }
+  document.addEventListener('click', e => { if (tbl && !e.target.closest('.search')) tbl.hidden = true; if (bl && !e.target.closest('.bell-wrap')) { bl.hidden = true; bell.setAttribute('aria-expanded', 'false'); } });
 
   /* ---------- popover trích dẫn: .cite[data-q] ---------- */
   let pop, popFor = null;
@@ -118,7 +153,7 @@
     if (!c) { if (!e.target.closest('.pop')) closePop(); return; }
     if (popFor === c) return closePop();
     if (!pop) { pop = document.createElement('div'); pop.className = 'pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Đoạn nguồn');
-      pop.innerHTML = `<div class="h">${ic('file-text')}<span class="src-name"></span> · <b class="pg"></b><button class="x" type="button" aria-label="Đóng">${ic('x')}</button></div><q></q><div class="f"><span class="muted">Mã đoạn <b class="num code"></b> · trích nguyên văn</span><a class="u-draw" href="#" data-soon>Mở tài liệu</a></div>`;
+      pop.innerHTML = `<div class="h">${ic('file-text')}<span class="src-name"></span> · <b class="pg"></b><button class="x" type="button" aria-label="Đóng">${ic('x')}</button></div><q></q><div class="f"><span class="muted">Mã đoạn <b class="num code"></b> · trích nguyên văn</span></div>`;
       body.appendChild(pop); pop.querySelector('.x').addEventListener('click', closePop); }
     pop.querySelector('.src-name').textContent = c.dataset.doc || 'Tài liệu môn học'; pop.querySelector('.pg').textContent = 'tr. ' + c.dataset.page; pop.querySelector('.code').textContent = c.dataset.src; pop.querySelector('q').textContent = c.dataset.q;
     const r = c.getBoundingClientRect(), w = Math.min(320, innerWidth - 32); let left = r.left + scrollX - 12; if (left + w > scrollX + innerWidth - 16) left = scrollX + innerWidth - 16 - w;
@@ -127,7 +162,7 @@
     if (!rm && window.gsap) gsap.fromTo(pop, { scale: .96, opacity: 0 }, { scale: 1, opacity: 1, duration: .2, ease: 'power2.out' });
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
-  document.addEventListener('click', e => { const a = e.target.closest('[data-soon]'); if (a) { e.preventDefault(); toast('Màn này chưa dựng trong bản demo', 'clipboard-check'); } });
+  document.addEventListener('click', e => { const a = e.target.closest('[data-soon]'); if (a) { e.preventDefault(); toast('Chức năng này chưa có', 'clipboard-check'); } });
   const burger = $('.tb-burger'), bd = $('.sb-backdrop');
   if (burger) burger.addEventListener('click', () => app.classList.add('sb-open'));
   if (bd) bd.addEventListener('click', () => app.classList.remove('sb-open'));
@@ -206,7 +241,7 @@
   });
   $$('.mbar i').forEach(b => tl.from(b, { scaleX: 0, duration: .8, ease: 'power3.out' }, .9));
   $$('.ring').forEach(r => { const p = parseFloat(r.style.getPropertyValue('--p')) || 0; tl.fromTo(r, { '--p': 0 }, { '--p': p, duration: .8, ease: 'power3.out' }, .9); });
-  const bell = $('.tb-bell .ic'); if (bell) tl.fromTo(bell, { rotation: 0, transformOrigin: '50% 10%' }, { rotation: 14, duration: .12, yoyo: true, repeat: 5, ease: 'sine.inOut' }, 1.15);
+  const bellIc = $('.tb-bell .ic'); if (bellIc) tl.fromTo(bellIc, { rotation: 0, transformOrigin: '50% 10%' }, { rotation: 14, duration: .12, yoyo: true, repeat: 5, ease: 'sine.inOut' }, 1.15);
 
   /* ---------- hover & lặp nhỏ ---------- */
   $$('.card[data-lift], .tcard').forEach(c => {
