@@ -499,8 +499,11 @@ html[data-m~="e5"] .sec-h{border-radius:12px}
 /* failsafe thuần CSS (không cần JS/rAF): sau 3,5 s theo đồng hồ tài liệu, ép khung + rail về opacity 1 — kể cả khi tab bị bóp khung hình giữa intro */
 @keyframes mSettle{to{opacity:1}}
 html.gsap .sb-nav li,html.gsap .sb .brand,html.gsap .promo,html.gsap .sb-user,html.gsap .tb>*,html.gsap .ph>*,html.gsap .alert,html.gsap .rail [data-reveal],html.gsap .rail [data-pop],html.gsap .rail [data-pop-row]>*{animation:mSettle .01s linear 3.5s forwards}
-/* màn thấp: sidebar không đủ chỗ → ẩn thẻ gợi ý thay vì bị cắt */
-@media (max-height:700px) and (min-width:901px){.promo{display:none}}
+/* màn thấp: sidebar không đủ chỗ → ẩn thẻ gợi ý thay vì bị cắt.
+   REVIEW-35 (a): 700px quá thấp — trong khoảng 701–843px thẻ gợi ý vẫn hiện nhưng
+   hình doodle (top:-36px) đè lên mục "Học kỳ của tôi" và thẻ người dùng bị cắt đáy.
+   Nâng ngưỡng lên 860px: chỉ hiện khi đủ chỗ cho doodle hở nav + thẻ người dùng trọn. */
+@media (max-height:860px) and (min-width:901px){.promo{display:none}}
 
 /* SVG nội tuyến bởi motion-assets.js: kế thừa mọi rule của img qua :is(img,svg.inl) */
 svg.inl{display:inline-block;height:auto;overflow:visible}

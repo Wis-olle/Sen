@@ -14,6 +14,10 @@
   .pf{background:var(--white);border:1px solid var(--line-2);padding:22px 24px}
   .kv{display:grid;gap:2px}
   .kv .row{padding:10px 0}
+  /* REVIEW-35 (d): hai cột biểu mẫu có nhãn dài/ngắn khác số dòng → ô nhập lệch hàng.
+     Dùng subgrid: hai ô cùng hàng chia chung chiều cao hàng nhãn → ô nhập luôn thẳng hàng,
+     không phải chèn chiều cao cứng (tránh thừa khoảng trống ở bề rộng mà nhãn chỉ 1 dòng). */
+  #f .frm .fld{grid-row:span 3;grid-template-rows:subgrid}
 </style>
 </head>
 <body data-page="config" data-role="admin" data-title="Cấu hình AI">

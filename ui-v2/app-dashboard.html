@@ -21,6 +21,16 @@
   /* REVIEW-32 P1: ít môn (Bình 1 môn) → 2 thẻ bị ẩn nhưng lưới vẫn cứng 3 cột, thẻ đơn 249px lọt thỏm giữa 520px trắng.
      Chỉ đổi khi có thẻ ẩn nên bố cục 3 môn (đã duyệt 31 vòng) không suy suyển. */
   @media (min-width:901px){#courseGrid:has(.tcard[hidden]){grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
+  /* REVIEW-35 (b): đúng 1 môn (2 thẻ ẩn) → auto-fit kéo thẻ đơn hết hàng 760px, bìa hổ phách trống huơ.
+     Dựng lại thẻ đơn thành băng ngang: bìa bên trái, chữ bên phải — lấp hàng có nghĩa thay vì ô trống. */
+  @media (min-width:901px){
+    #courseGrid:has(.tcard[hidden] ~ .tcard[hidden]){grid-template-columns:1fr}
+    #courseGrid:has(.tcard[hidden] ~ .tcard[hidden]) .tcard{display:grid;grid-template-columns:230px 1fr;column-gap:24px;grid-template-rows:auto auto auto;align-content:center;min-height:168px;padding:20px 22px}
+    #courseGrid:has(.tcard[hidden] ~ .tcard[hidden]) .tcard .art{grid-column:1;grid-row:1/4;height:auto;min-height:150px;margin:0}
+    #courseGrid:has(.tcard[hidden] ~ .tcard[hidden]) .tcard h3{grid-column:2;align-self:end;font-size:19.5px}
+    #courseGrid:has(.tcard[hidden] ~ .tcard[hidden]) .tcard small{grid-column:2}
+    #courseGrid:has(.tcard[hidden] ~ .tcard[hidden]) .tcard .foot{grid-column:2;margin-top:14px}
+  }
   /* REVIEW-32 P1 #6: hai khối chỉ đúng khi đã chẩn đoán → hidden sẵn, JS bật khi /api/courses xác nhận (trước đây vẽ ra rồi xoá ở t≈98ms, sụp 470px).
      .alert/.sec-h có display:flex, table có display:table nên riêng thuộc tính hidden không ẩn nổi. */
   #planBand[hidden],#weakHead[hidden],#weakTbl[hidden]{display:none}
