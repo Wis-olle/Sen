@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Học kỳ của tôi — Sen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@1,9..144,500;1,9..144,600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="app.css" />
+<style>
+/* ---- riêng Học kỳ ---- */
+  .cs{display:grid;gap:8px}
+  .cs .row{background:var(--cream);padding:14px 16px;border-radius:16px}
+  .cs .row:hover{background:var(--cream-deep)}
+  .cs .when{font-family:var(--num);font-weight:700;font-size:14px;text-align:right;line-height:1.25}
+  .cs .when small{display:block;font-family:var(--sans);font-weight:500;font-size:12px;color:var(--muted)}
+  .pf{background:var(--white);border:1px solid var(--line-2);padding:22px 24px}
+  .sec-h{margin-top:28px}.sec-h:first-of-type{margin-top:0}
+  .slots{display:grid;grid-template-columns:64px repeat(7,minmax(0,1fr));gap:6px;align-items:center}
+  .slots b{font-size:12px;color:var(--muted);font-weight:600;text-align:center}
+  .slots b:first-child,.slots .pt{text-align:left;font-size:12.5px;font-weight:600}
+  .slots .pt small{display:block;font-family:var(--num);font-size:11px;color:var(--muted);font-weight:500}
+  .slots label{position:relative;display:grid;place-items:center;height:40px;border-radius:10px;border:1.5px dashed var(--line);cursor:pointer;transition:background .2s,border-color .2s}
+  .slots label:hover{background:var(--cream)}
+  .slots input{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .slots .ic{width:16px;height:16px;opacity:0}
+  .slots label:has(:checked){background:var(--amber);border:1.5px solid var(--amber-deep)}.slots label:has(:checked) .ic{opacity:1}
+  .slots label:has(:focus-visible){outline:3px solid var(--ink);outline-offset:2px}
+  .rail .fld{font-size:12.5px}
+  .rail form{display:grid;gap:10px}
+  @media (max-width:700px){.cs .when{text-align:left}.pf{padding:16px}.slots{grid-template-columns:44px repeat(7,minmax(0,1fr));gap:4px}.slots .pt small{display:none}}
+</style>
+</head>
+<body data-page="term" data-role="student" data-title="Học kỳ của tôi" data-promo="plan">
+<div class="app">
+  <aside class="sb" id="sb"></aside>
+  <main class="main" id="main">
+    <header class="tb" id="tb"></header>
+    <div class="content">
+<div class="ph">
+        <div><p class="sub">Môn học, ngày thi và giờ rảnh ở đây quyết định lộ trình được xếp thế nào.</p></div>
+        <div class="ph-actions"><button class="btn btn-dark btn-sm" type="button" id="btnAdd"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Thêm môn</button></div>
+      </div>
+      <div class="sec-h"><h2>Môn đang học</h2><span class="tag tag--soft" id="cnt">0 môn</span></div>
+      <div class="cs" id="cs"></div>
+
+      <div class="sec-h" id="ho-so"><h2>Hồ sơ học tập</h2></div>
+      <form class="card pf" id="pf">
+        <div class="frm">
+          <label class="fld">Họ và tên<input class="in" name="fullName" maxlength="80" required /></label>
+          <label class="fld">Ngành<input class="in" name="major" maxlength="80" /></label>
+          <label class="fld">Khóa<input class="in" name="cohort" maxlength="20" placeholder="K64" /></label>
+          <label class="fld">Mỗi buổi học<select class="in" name="sessionMinutes"><option value="20">20 phút</option><option value="30">30 phút</option><option value="45">45 phút</option><option value="60">60 phút</option><option value="90">90 phút</option></select></label>
+          <label class="fld full">Mục tiêu học kỳ này<input class="in" name="goal" maxlength="200" placeholder="Qua môn, hiểu để làm được bài tập lớn" /></label>
+          <div class="fld full">Bạn học dễ vào nhất khi
+            <div class="seg" id="fmt" role="radiogroup"><button type="button" role="radio" data-v="example">Xem ví dụ chạy thử</button><button type="button" role="radio" data-v="reading">Đọc lý thuyết kỹ</button><button type="button" role="radio" data-v="exercise">Làm bài tập</button></div>
+          </div>
+          <div class="fld full">Giờ rảnh trong tuần<small>Lộ trình chỉ xếp buổi học vào các ô bạn chọn.</small><div class="slots" id="slots"></div></div>
+        </div>
+        <div class="frm-acts"><button class="btn btn-dark btn-sm" type="submit">Lưu hồ sơ</button><span class="small muted" id="pfNote"></span></div>
+      </form>
+    </div>
+  </main>
+<aside class="rail" aria-label="Tài khoản và dữ liệu">
+    <div class="rh"><h2>Đổi mật khẩu</h2>
+      <form id="pw"><label class="fld">Mật khẩu hiện tại<input class="in" type="password" name="current" autocomplete="current-password" required /></label><label class="fld">Mật khẩu mới<input class="in" type="password" name="next" autocomplete="new-password" minlength="8" required /><small>Ít nhất 8 ký tự</small></label><button class="btn btn-dark btn-xs" type="submit">Đổi mật khẩu</button></form>
+    </div>
+    <div class="rh" id="du-lieu"><h2>Dữ liệu của bạn</h2>
+      <p class="small muted">Tài liệu bạn tải lên chỉ bạn thấy. Khi soạn bài, nội dung được gửi tới Google Gemini để xử lý, nên đừng tải tài liệu mật.</p>
+      <a class="btn btn-ghost btn-xs" href="/api/me/export" download><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Tải toàn bộ dữ liệu</a>
+      <button class="btn btn-ghost btn-xs" type="button" id="btnDel" style="color:var(--danger)"><svg class="ic" aria-hidden="true"><use href="#i-trash-2"/></svg>Xóa tài khoản</button>
+    </div>
+  </aside>
+</div>
+<dialog class="dlg" id="dlgCourse">
+  <form method="dialog" class="dlg-in" id="fCourse">
+    <h2 id="cTitle">Thêm môn học</h2>
+    <div class="frm" style="margin-top:14px">
+      <label class="fld full">Tên môn<input class="in" name="name" maxlength="100" required placeholder="Cấu trúc dữ liệu" /></label>
+      <label class="fld">Mã môn<input class="in" name="code" maxlength="20" /></label>
+      <label class="fld">Giảng viên<input class="in" name="lecturer" maxlength="80" /></label>
+      <label class="fld">Ngày thi<input class="in" name="examDate" type="date" /></label>
+      <label class="fld">Phòng thi<input class="in" name="examRoom" maxlength="30" /></label>
+    </div>
+    <div class="dlg-acts"><button class="btn btn-ghost btn-sm" value="cancel" formnovalidate>Hủy</button><button class="btn btn-dark btn-sm" value="ok">Lưu môn</button></div>
+  </form>
+</dialog>
+<dialog class="dlg" id="dlgRm">
+  <form method="dialog" class="dlg-in">
+    <h2>Xóa môn “<span id="rmName"></span>”?</h2>
+    <p>Tài liệu, bản đồ, bài học và điểm của môn này bị xóa hẳn, không lấy lại được.</p>
+    <div class="dlg-acts"><button class="btn btn-ghost btn-sm" value="cancel">Giữ lại</button><button class="btn btn-danger btn-sm" value="ok">Xóa môn</button></div>
+  </form>
+</dialog>
+<dialog class="dlg" id="dlgDel">
+  <form method="dialog" class="dlg-in">
+    <h2>Xóa tài khoản?</h2>
+    <p>Mọi môn học, tài liệu, bài học và tiến độ bị xóa hẳn. Nhập mật khẩu để xác nhận.</p>
+    <label class="fld" style="margin-top:14px">Mật khẩu<input class="in" type="password" id="delPw" autocomplete="current-password" /></label>
+    <div class="dlg-acts"><button class="btn btn-ghost btn-sm" value="cancel">Giữ tài khoản</button><button class="btn btn-danger btn-sm" value="ok">Xóa vĩnh viễn</button></div>
+  </form>
+</dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.0/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.0/ScrollTrigger.min.js"></script>
+<script src="api.js"></script>
+<script src="icons.js"></script>
+<script src="shell.js"></script>
+<script src="motion.js"></script>
+<script src="motion-assets.js"></script>
+<script>
+/* Học kỳ: môn học (POST/PATCH/DELETE /api/courses), hồ sơ + giờ rảnh (PATCH /api/me), mật khẩu, xuất/xóa dữ liệu. */
+(function () {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const A = SEN_API, esc = A.esc, rm = SEN.rm, oops = e => SEN.toast(e.message, 'triangle-alert');
+  const DAYS = [['mon', 'T2'], ['tue', 'T3'], ['wed', 'T4'], ['thu', 'T5'], ['fri', 'T6'], ['sat', 'T7'], ['sun', 'CN']];
+  const PARTS = [['Sáng', '08:00-10:00', h => h < 12], ['Chiều', '14:00-16:00', h => h >= 12 && h < 18], ['Tối', '20:00-22:00', h => h >= 18]];
+  let courses = [], editing = null, removing = null, me = null;
+  const dmy = d => d ? d.split('-').reverse().join('/') : '';
+  const say = m => SEN.toast(m, 'check');
+
+  async function loadCourses() {
+    try { courses = (await A.api('/api/courses')).courses; } catch (e) { return oops(e); }
+    $('#cnt').textContent = courses.length + ' môn';
+    $('#cs').innerHTML = courses.map(c => `<div class="row"><span class="tile" style="background:var(--white)"><img src="assets/ico/book.svg" alt="" /></span><div><div class="t">${esc(c.name)}</div><div class="s">${[esc(c.code), esc(c.lecturer), c.materialCount + ' tài liệu', esc(c.statusLabel)].filter(Boolean).join(' · ')}</div></div><div class="end"><span class="when">${c.examDate ? dmy(c.examDate) + `<small>${c.daysToExam == null ? 'đã thi' : c.daysToExam === 0 ? 'thi hôm nay' : 'còn ' + c.daysToExam + ' ngày'}${c.examRoom ? ' · ' + esc(c.examRoom) : ''}</small>` : '<small>chưa có ngày thi</small>'}</span><button class="ibtn ibtn-sm" type="button" data-edit="${esc(c.id)}" aria-label="Sửa ${esc(c.name)}">${SEN.ic('pencil')}</button><button class="ibtn ibtn-sm" type="button" data-rm="${esc(c.id)}" aria-label="Xóa ${esc(c.name)}">${SEN.ic('trash-2')}</button></div></div>`).join('')
+      || '<div class="empty hatch" style="border-radius:16px"><b>Chưa có môn nào</b>Thêm môn đầu tiên, rồi sang Kho học liệu tải giáo trình.</div>';
+  }
+
+  function openCourse(c) {
+    editing = c || null; const f = $('#fCourse');
+    f.reset(); $('#cTitle').textContent = c ? 'Sửa môn học' : 'Thêm môn học';
+    f.examDate.min = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    if (c) { f.name.value = c.name; f.code.value = c.code || ''; f.lecturer.value = c.lecturer || ''; f.examDate.value = c.daysToExam == null ? '' : c.examDate || ''; f.examRoom.value = c.examRoom || ''; }
+    $('#dlgCourse').showModal();
+  }
+  $('#btnAdd').addEventListener('click', () => openCourse());
+  $('#dlgCourse').addEventListener('close', async () => {
+    if ($('#dlgCourse').returnValue !== 'ok') return;
+    const f = $('#fCourse'), body = { name: f.elements.name.value, code: f.code.value, lecturer: f.lecturer.value, examDate: f.examDate.value || null, examRoom: f.examRoom.value };
+    try {
+      if (editing) { await A.api('/api/courses/' + encodeURIComponent(editing.id), { method: 'PATCH', body }); say('Đã lưu môn học'); }
+      else { const r = await A.api('/api/courses', { method: 'POST', body }); A.setCourse(r.id); say('Đã thêm môn. Giờ tải tài liệu ở Kho học liệu nhé'); }
+      loadCourses();
+    } catch (e) { oops(e); }
+  });
+  $('#cs').addEventListener('click', e => {
+    const ed = e.target.closest('[data-edit]'), rmv = e.target.closest('[data-rm]');
+    if (ed) openCourse(courses.find(c => c.id === ed.dataset.edit));
+    if (rmv) { removing = courses.find(c => c.id === rmv.dataset.rm); $('#rmName').textContent = removing.name; $('#dlgRm').showModal(); }
+  });
+  $('#dlgRm').addEventListener('close', async () => {
+    if ($('#dlgRm').returnValue !== 'ok' || !removing) return;
+    try { await A.api('/api/courses/' + encodeURIComponent(removing.id), { method: 'DELETE' }); A.setCourse(null); say('Đã xóa môn'); loadCourses(); } catch (e) { oops(e); }
+  });
+
+  /* hồ sơ: mỗi ô giờ rảnh giữ đúng khung đã lưu nếu có, không thì dùng khung mặc định của buổi */
+  function fill() {
+    const f = $('#pf');
+    ['fullName', 'major', 'cohort', 'goal'].forEach(k => { f.elements[k].value = me[k] || ''; });
+    const sel = f.elements.sessionMinutes; if (![...sel.options].some(o => +o.value === me.sessionMinutes)) sel.add(new Option(me.sessionMinutes + ' phút', me.sessionMinutes)); sel.value = me.sessionMinutes;
+    $$('#fmt button').forEach(b => { const on = b.dataset.v === me.preferredFormat; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', on); });
+    const fs = me.freeSlots || {};
+    $('#slots').innerHTML = '<b></b>' + DAYS.map(d => `<b>${d[1]}</b>`).join('') + PARTS.map(([n, def, inPart]) => `<span class="pt">${n}<small>${def.replace('-', '–').replace(/:00/g, 'h')}</small></span>` + DAYS.map(([k, lb]) => { const old = (fs[k] || []).find(s => inPart(+s.split(':')[0])); return `<label title="${lb} ${n.toLowerCase()} ${old || def}"><input type="checkbox" data-d="${k}" value="${old || def}" ${old ? 'checked' : ''} aria-label="${lb} ${n}" />${SEN.ic('check')}</label>`; }).join('')).join('');
+    if (/@sv\.utt\.edu\.vn$/.test(me.email) && /^(an|binh)@/.test(me.email)) { $('#pw button').disabled = true; $('#btnDel').disabled = true; $('#pw small').textContent = 'Tài khoản demo không đổi mật khẩu được'; }
+  }
+  $('#fmt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; me.preferredFormat = b.dataset.v; $$('#fmt button').forEach(x => { x.classList.toggle('is-on', x === b); x.setAttribute('aria-checked', x === b); }); });
+  $('#pf').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, freeSlots = {};
+    $$('#slots input:checked').forEach(i => (freeSlots[i.dataset.d] = freeSlots[i.dataset.d] || []).push(i.value));
+    const b = $('#pf [type=submit]'); b.disabled = true;
+    try { const r = await A.api('/api/me', { method: 'PATCH', body: { fullName: f.elements.fullName.value, major: f.elements.major.value, cohort: f.elements.cohort.value, goal: f.elements.goal.value, sessionMinutes: +f.elements.sessionMinutes.value, preferredFormat: me.preferredFormat, freeSlots } }); say(r.message); $('#pfNote').textContent = 'Lộ trình các môn đã xếp lại theo hồ sơ mới.'; }
+    catch (err) { oops(err); }
+    b.disabled = false;
+  });
+
+  $('#pw').addEventListener('submit', async e => { e.preventDefault(); const f = e.target; try { const r = await A.api('/api/me/password', { method: 'POST', body: { current: f.current.value, next: f.elements.next.value } }); f.reset(); say(r.message); } catch (err) { oops(err); } });
+  $('#btnDel').addEventListener('click', () => { $('#delPw').value = ''; $('#dlgDel').showModal(); });
+  $('#dlgDel').addEventListener('close', async () => { if ($('#dlgDel').returnValue !== 'ok') return; try { await A.api('/api/me/delete', { method: 'POST', body: { password: $('#delPw').value } }); location.href = 'index.html'; } catch (e) { oops(e); } });
+
+  loadCourses();
+  A.api('/api/me').then(m => { me = m; fill(); if (location.hash) { const t = $(location.hash); if (t) t.scrollIntoView(); } }).catch(oops);
+  if (A.param('add')) openCourse();
+})();
+</script>
+</body>
+</html>

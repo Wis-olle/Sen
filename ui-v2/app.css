@@ -377,6 +377,34 @@ textarea.in{height:auto;min-height:88px;padding:10px 14px;resize:vertical;line-h
 .sb-backdrop{position:fixed;inset:0;background:rgba(29,29,29,.35);z-index:39;display:none}
 .spot{display:block;pointer-events:none}
 
+/* ---------- mẫu dùng chung cho màn biểu mẫu / luyện tập / quản trị ---------- */
+[hidden]{display:none!important}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--cream);border-radius:12px;padding:4px;gap:2px;justify-self:start}
+.seg button{min-height:32px;padding:0 14px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--ink-2);transition:background .2s,color .2s}
+.seg button.is-on{background:var(--ink);color:var(--white)}
+.fld{display:grid;gap:6px;font-size:13px;font-weight:700;min-width:0}
+.fld small{font-weight:500;color:var(--muted);font-size:12px}
+.frm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.frm .full{grid-column:1/-1}
+.frm-acts{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:18px}
+select.in{cursor:pointer}
+.in-sm{height:40px;width:auto;max-width:220px;font-size:13.5px;font-weight:600;background:var(--cream);border-color:transparent}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.spin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(1turn)}}
+/* ô tìm kiếm + chuông: bảng thả xuống */
+.search input{border:0;background:transparent;font:inherit;color:var(--ink);width:100%;outline:none}
+.search{position:relative}
+.drop-list{position:absolute;left:0;right:0;top:calc(100% + 8px);min-width:280px;background:var(--white);border:1px solid var(--line-2);border-radius:16px;box-shadow:var(--shadow-float);padding:6px;z-index:50;white-space:normal}
+.bell-wrap{position:relative}
+.bell-wrap .drop-list{left:auto;right:0;width:min(340px,calc(100vw - 32px))}
+.drop-list a{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:10px;font-size:14px;color:var(--ink);font-weight:600;line-height:1.35}
+.drop-list a:hover,.drop-list a:focus-visible{background:var(--cream)}
+.drop-list a small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.drop-list .ic{width:16px;height:16px;color:var(--amber-deep);margin-top:2px}
+.drop-list p{padding:12px;font-size:13.5px;color:var(--muted)}
+@media (max-width:700px){.frm{grid-template-columns:1fr}}
+
 /* ---------- Responsive ---------- */
 @media (max-width:1240px){
   .app,.app.no-rail{grid-template-columns:var(--sb-w) minmax(0,1fr)}

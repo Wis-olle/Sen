@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cấu hình AI — Sen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@1,9..144,500;1,9..144,600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="app.css" />
+<style>
+/* ---- riêng Quản trị: cấu hình ---- */
+  .pf{background:var(--white);border:1px solid var(--line-2);padding:22px 24px}
+  .kv{display:grid;gap:2px}
+  .kv .row{padding:10px 0}
+</style>
+</head>
+<body data-page="config" data-role="admin" data-title="Cấu hình AI">
+<div class="app no-rail">
+  <aside class="sb" id="sb"></aside>
+  <main class="main" id="main">
+    <header class="tb" id="tb"></header>
+    <div class="content">
+<div class="ph"><div><p class="sub">Đổi có hiệu lực ngay ở lời gọi AI kế tiếp, không cần khởi động lại.</p></div></div>
+      <div class="alert" id="noKey" hidden><svg class="ic" aria-hidden="true"><use href="#i-triangle-alert"/></svg><p><b>Chưa có khóa Gemini.</b> Thêm biến <code class="num">GEMINI_API_KEY</code> ở Vercel › Settings › Environment Variables rồi deploy lại.</p></div>
+      <div class="grid">
+        <form class="card pf c8" id="f" data-reveal>
+          <div class="frm">
+            <label class="fld">Model soạn bài và bản đồ<input class="in" name="model" list="models" required /><small>Viết dài, cần chất lượng</small></label>
+            <label class="fld">Model nhanh<input class="in" name="fastModel" list="models" required /><small>Chẩn đoán, luyện tập, trợ giảng và dự phòng</small></label>
+            <label class="fld">Hạn mức cả hệ thống, USD mỗi ngày<input class="in" name="dailyBudgetUsd" type="number" min="0" max="100" step="0.5" required /></label>
+            <label class="fld">Lượt AI mỗi sinh viên mỗi ngày<input class="in" name="callsPerStudentPerDay" type="number" min="0" max="1000" step="1" required /></label>
+            <label class="switch full"><input type="checkbox" name="allowRegister" />Cho phép đăng ký tài khoản mới</label>
+          </div>
+          <datalist id="models"></datalist>
+          <div class="frm-acts"><button class="btn btn-dark btn-sm" type="submit">Lưu cấu hình</button></div>
+        </form>
+        <div class="card card--tint-amber c4" data-reveal>
+          <div class="card-h"><h2>Quy tắc cố định</h2></div>
+          <div class="kv" id="kv"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.0/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.0/ScrollTrigger.min.js"></script>
+<script src="api.js"></script>
+<script src="icons.js"></script>
+<script src="shell.js"></script>
+<script src="motion.js"></script>
+<script src="motion-assets.js"></script>
+<script>
+/* Cấu hình AI: GET/PATCH /api/admin/config, danh sách model từ khóa hiện tại (GET /api/admin/models). */
+(function () {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const A = SEN_API, esc = A.esc, rm = SEN.rm, oops = e => SEN.toast(e.message, 'triangle-alert');
+  const f = $('#f');
+  const fill = s => { ['model', 'fastModel', 'dailyBudgetUsd', 'callsPerStudentPerDay'].forEach(k => { f.elements[k].value = s[k]; }); f.elements.allowRegister.checked = s.allowRegister; };
+  A.api('/api/admin/config').then(r => {
+    fill(r.settings); $('#noKey').hidden = r.keyConfigured;
+    $('#kv').innerHTML = [['Sinh lại khi bài không bám nguồn', r.limits.groundingRetries + ' lần'], ['Trang tối đa mỗi lần tải', r.limits.maxPages + ' trang'], ['Ngưỡng “đã vững”', r.limits.weakThreshold + '/100']].map(([a, b]) => `<div class="row"><div><div class="s">${a}</div></div><div class="end"><b class="num">${b}</b></div></div>`).join('');
+  }).catch(oops);
+  A.api('/api/admin/models').then(r => { $('#models').innerHTML = r.models.map(m => `<option value="${esc(m)}"></option>`).join(''); }).catch(() => {});
+  f.addEventListener('submit', async e => { e.preventDefault(); try { const r = await A.api('/api/admin/config', { method: 'PATCH', body: { model: f.elements.model.value, fastModel: f.elements.fastModel.value, dailyBudgetUsd: +f.elements.dailyBudgetUsd.value, callsPerStudentPerDay: +f.elements.callsPerStudentPerDay.value, allowRegister: f.elements.allowRegister.checked } }); fill(r.settings); SEN.toast('Đã lưu cấu hình', 'check'); } catch (err) { oops(err); } });
+})();
+</script>
+</body>
+</html>
