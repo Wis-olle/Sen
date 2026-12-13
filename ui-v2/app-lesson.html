@@ -363,9 +363,9 @@
     switch (b.type) {
       case 'para': return `<p>${A.safe(b.html)}${chip(b.cite)}</p>`;
       case 'list': return `<ul>${(b.items || []).map(i => `<li><i></i><span>${A.safe(i)}</span></li>`).join('')}</ul>`;
-      case 'chain': return `<div class="chain" aria-label="Sơ đồ chuỗi">${(b.nodes || []).map((n, i) => `<span class="nd${i === b.keyIndex ? ' key' : ''}">${A.esc(n)}</span>`).join(`<span class="ar">${ARROW}</span>`)}${b.note ? `<span class="note">${A.esc(b.note)}</span>` : ''}</div>`;
+      case 'chain': return `<div class="chain" aria-label="Sơ đồ chuỗi">${(b.nodes || []).map((n, i) => `<span class="nd${i === b.keyIndex ? ' key' : ''}">${A.safe(n)}</span>`).join(`<span class="ar">${ARROW}</span>`)}${b.note ? `<span class="note">${A.safe(b.note)}</span>` : ''}</div>`;
       case 'table': { const hl = new Set((b.highlightCells || []).map(c => c.join(':')));
-        return `<table class="tbl">${b.caption ? `<caption>${A.safe(b.caption)}${chip(b.cite)}</caption>` : ''}<thead><tr>${(b.headers || []).map(h => `<th>${A.esc(h)}</th>`).join('')}</tr></thead><tbody>${(b.rows || []).map((r, i) => `<tr>${r.map((c, j) => `<td${hl.has(i + ':' + j) ? ` class="dup" data-dup="${A.esc(b.highlightLabel || 'lặp')}"` : ''}>${A.esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`; }
+        return `<table class="tbl">${b.caption ? `<caption>${A.safe(b.caption)}${chip(b.cite)}</caption>` : ''}<thead><tr>${(b.headers || []).map(h => `<th>${A.safe(h)}</th>`).join('')}</tr></thead><tbody>${(b.rows || []).map((r, i) => `<tr>${r.map((c, j) => `<td${hl.has(i + ':' + j) ? ` class="dup" data-dup="${A.esc(b.highlightLabel || 'lặp')}"` : ''}>${A.safe(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`; }
       case 'memory': { const eff = b.kind === 'effective_explanation';
         return `<div class="mem${eff ? ' good' : ''}" data-pop>${SEN.ic(eff ? 'lightbulb' : 'brain')}<div><b>${A.safe(b.title)}<span class="kind kind--${eff ? 'eff' : 'mis'}">${A.esc(b.kindLabel || '')}</span></b><p>${A.safe(b.text)}</p><small>${A.esc(b.evidence || '')}</small></div></div>`; }
       case 'callout': return `<div class="outside"><span class="lbl">${SEN.ic('circle-alert')}${A.esc(b.label || '')}</span><div class="prose"><p>${A.safe(b.html)}${chip(b.cite)}</p></div></div>`;

@@ -63,9 +63,12 @@
 
   /* Biên tin cậy: trường `html` do AI sinh → chỉ giữ <b>, <code>, <a href>. Thẻ lạ bị bóc, chữ giữ lại. */
   const OK = { B: [], CODE: [], A: ['href', 'data-soon'] };
+  const TAGS = 'a|b|i|u|s|em|strong|code|pre|kbd|samp|var|mark|small|sub|sup|br|hr|p|span|div|ul|ol|li|dl|dt|dd|h[1-6]|blockquote|table|thead|tbody|tfoot|tr|td|th|caption|img|svg|math|script|style|iframe|object|embed|link|meta|form|input|button|textarea|select|video|audio|source|template';
+  const TAG_RE = new RegExp('<(?!\\/?(?:' + TAGS + ')(?:\\s*\\/?>|\\s+[a-z][\\w-]*\\s*(?:=|\\/?>|\\s)))', 'gi'); // thẻ thật: <b>, </code>, <a href=…>; còn a<b và… là chữ
   function safe(html) {
     const t = document.createElement('template');
-    t.innerHTML = String(html == null ? '' : html);
+    // "<" không mở một thẻ HTML thật (vd List<String>, Map<K, V>, a<b) là chữ của mã → giữ nguyên thay vì để trình duyệt nuốt thành thẻ lạ
+    t.innerHTML = String(html == null ? '' : html).replace(TAG_RE, '&lt;');
     // querySelectorAll trả danh sách tĩnh theo thứ tự tài liệu: bóc cha xong vẫn duyệt tới con
     t.content.querySelectorAll('*').forEach(n => {
       const allow = OK[n.tagName];
@@ -111,6 +114,10 @@
       ['<a href="#" data-soon onclick="x()">ôn</a>', '<a href="#" data-soon="">ôn</a>'],
       ['<a href="javascript:alert(1)">bẫy</a>', '<a>bẫy</a>'],
       ['<script>alert(1)<\/script>', 'alert(1)'],
+      ['<code>List<String> ds</code>', '<code>List&lt;String&gt; ds</code>'],
+      ['nếu a<b và <code>Map<K, V></code>', 'nếu a&lt;b và <code>Map&lt;K, V&gt;</code>'],
+      ['dòng 1<br>dòng 2', 'dòng 1dòng 2'],
+      ['<b>x</b> <a href="#">y</a> <img src=x onerror=alert(1)>', '<b>x</b> <a href="#">y</a> '],
     ];
     t.forEach(([i, o]) => { const g = safe(i); if (g !== o) console.error('safe() lệch:', i, '→', g, '· mong đợi', o); });
     return 'safe(): ' + t.length + ' ca đã chạy';
