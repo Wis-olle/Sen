@@ -11,7 +11,7 @@ cd Sen
 
 ## Chạy web có backend (`server/` + `ui-v2`)
 
-Cần Node.js ≥ 24 (chạy thẳng `.ts`, không cần build). Backend Node (Hono + Prisma + SQLite) phục vụ luôn `ui-v2` và API `/api/*` ở cổng 3000.
+Cần Node.js ≥ 24 (chạy thẳng `.ts`, không cần build). Backend Node (Hono + Prisma + SQLite) phục vụ luôn `ui-v2` và API `/api/*` ở cổng 3000. Cùng mã đó chạy trên mạng bằng Vercel + Turso (xem mục Deploy).
 
 ```bash
 cd server
@@ -22,26 +22,50 @@ npm run db:seed
 npm run dev
 ```
 
-Mở http://localhost:3000 → đăng nhập bằng chip demo (mật khẩu `demo1234`): `an@sv.utt.edu.vn` (chưa làm chẩn đoán, luồng sống), `binh@sv.utt.edu.vn` (đã làm, hồ sơ đối lập), `admin@utt.edu.vn`. Ba thuật toán thuần ở `server/src/domain/` (mastery, planner, grounding). Kiểm thử: `npm test` (DB tạm, không gọi AI). Seed dùng mốc ngày tương đối (ngày thi = hôm seed + 10/15 ngày), và An phải ở trạng thái "chưa làm chẩn đoán", nên ngay trước buổi demo chạy `npm run db:reset` khi server đang tắt.
+Mở http://localhost:3000 → đăng nhập bằng chip demo (mật khẩu `demo1234`): `an@sv.utt.edu.vn` (chưa làm chẩn đoán, luồng sống), `binh@sv.utt.edu.vn` (đã làm, hồ sơ đối lập), `admin@utt.edu.vn` (mật khẩu quản trị cục bộ mặc định cũng là `demo1234`). Ba thuật toán thuần ở `server/src/domain/` (mastery, planner, grounding). Kiểm thử: `npm test` (DB tạm, không gọi AI). Seed dùng mốc ngày tương đối (ngày thi = hôm seed + 10/15 ngày), và An phải ở trạng thái "chưa làm chẩn đoán", nên ngay trước buổi demo chạy `npm run db:reset` khi server đang tắt.
 
 **AI (Gemini, gọi thẳng qua REST, khóa ở `server/.env`):**
 
 | Việc | Model mặc định | Thời gian ở free tier |
 |---|---|---|
-| Soạn bài học cá nhân hóa (8 phần, trích dẫn, 3 câu kiểm tra; qua cổng bám nguồn, sinh lại 1 lần kèm lỗi) | `gemini-flash-latest` (`GEMINI_MODEL`) | 1–3 phút |
-| Dựng bản đồ khái niệm từ tài liệu tải lên | `gemini-flash-latest` | 2–4 phút |
-| Sinh đề chẩn đoán cho môn mới | `gemini-flash-lite-latest` (`GEMINI_FAST_MODEL`) | ~5 giây |
+| Soạn bài học cá nhân hóa (trích dẫn, câu kiểm tra; qua cổng bám nguồn) | `gemini-3.6-flash` (`GEMINI_MODEL`) | ~30 giây |
+| Dựng bản đồ khái niệm từ tài liệu tải lên | `gemini-3.6-flash` | 1–2 phút |
+| Sinh đề chẩn đoán, đề luyện tập | `gemini-flash-lite-latest` (`GEMINI_FAST_MODEL`) | ~5 giây |
 | Trợ giảng (trả lời có trích dẫn, dùng trí nhớ) | `gemini-flash-lite-latest` | 1–2 giây |
 
-Mỗi lời gọi ghi một dòng `AiCall` (token, chi phí ước tính theo giá niêm yết, lỗi) — xem ở `admin-costs.html`; hạn mức 5 USD/ngày chặn ở `CONFIG.ai.dailyBudgetUsd`. Chưa có khóa thì API trả lỗi sạch `AI_UPSTREAM_ERROR`, các bài seed vẫn học được. `GET /api/health` báo model đang dùng.
+Model báo quá tải (503) thì tự đổi sang model kế tiếp trong chuỗi, cuối cùng là `gemini-3.1-flash-lite`. Quản trị đổi được model ở `admin-config.html` (lưu trong bảng `Setting`, không cần deploy lại). Mỗi lời gọi ghi một dòng `AiCall` (token, chi phí ước tính, lỗi), xem ở `admin-costs.html`; hạn mức 5 USD/ngày cho cả hệ thống và 60 lượt/ngày cho mỗi sinh viên (`server/src/domain/config.ts`). Chưa có khóa thì API trả lỗi sạch `AI_UPSTREAM_ERROR`, các bài seed vẫn học được. `GET /api/health` báo model đang dùng.
 
-**Tài liệu tải lên** (`app-library.html`): PDF có chữ / TXT / MD, tối đa 80 trang mỗi lần (giáo trình dài thì chọn khoảng trang). Máy chủ trích chữ bằng `pdfjs-dist` (sửa lỗi font ư→ƣ), mỗi trang một đoạn mã `D1…Dn`, rồi AI dựng khái niệm + tiên quyết; môn đã có bản đồ thì chỉ gắn đoạn mới. Tệp lưu ở `server/data/uploads/` (gitignore). Giáo trình Lập trình C bản mở: thư viện số UTT, handle 123456789/1630.
+**Tài liệu tải lên** (`app-library.html`): PDF có chữ, Word (.docx), PowerPoint (.pptx), TXT, MD; tối đa 80 trang (hoặc 80 slide) mỗi lần. Chữ được đọc ngay trên trình duyệt (pdf.js cho PDF, JSZip cho Word/PowerPoint), chỉ phần chữ được gửi lên máy chủ, tệp gốc không rời máy. Mỗi trang/slide thành một đoạn mã `D1…Dn`, rồi AI dựng khái niệm và tiên quyết; môn đã có bản đồ thì chỉ gắn đoạn mới. Giáo trình Lập trình C bản mở: thư viện số UTT, handle 123456789/1630.
 
-**Lưu ý khi phát triển:** `npm run dev` chạy `node --watch` — sửa file trong `server/src` (và đôi khi cả việc đọc file trên Windows) làm máy chủ khởi động lại, việc AI đang chạy bị đánh dấu "gián đoạn" (UI có nút Thử lại). Khi demo dùng `npm start`.
+**Lưu ý khi phát triển:** `npm run dev` chạy `node --watch`: sửa file trong `server/src` làm máy chủ khởi động lại, việc AI đang chạy bị đánh dấu "gián đoạn" (UI có nút Thử lại). Khi demo dùng `npm start`.
 
-## Deploy thử lên link thật (Render, miễn phí)
+## Deploy lên mạng (Vercel + Turso)
 
-Repo có sẵn `render.yaml`. Làm một lần: tạo tài khoản tại render.com bằng GitHub → **New → Blueprint** → chọn repo `Wis-olle/Sen` và nhánh cần deploy → **Apply** → khi được hỏi, dán khóa vào biến `GEMINI_API_KEY` (không nằm trong repo). Render tự cài, sinh Prisma client, tạo SQLite và seed (lệnh `npm run build` trong `server/`), rồi chạy `npm start`. Link dạng `https://sen-demo.onrender.com`. Gói free ngủ sau 15 phút không ai vào (lần mở đầu chờ 30–60 giây) và đĩa là tạm: mỗi lần deploy hoặc ngủ dậy là DB seed lại từ đầu, tài liệu tải lên mất — đủ cho buổi demo, không dùng làm dữ liệu lâu dài.
+Bản đang chạy: https://sen-utt.vercel.app (dự án Vercel `sen-utt`). Máy chủ là một hàm Node 24 ở khu vực `iad1`, cùng nơi với cơ sở dữ liệu Turso (libSQL) để mỗi truy vấn chỉ mất vài mili giây; `ui-v2` được phục vụ như tệp tĩnh. Cục bộ vẫn dùng SQLite: `server/src/db.ts` tự chọn Turso khi có biến `TURSO_DATABASE_URL`.
+
+**Cài một lần:**
+
+1. Tạo dự án trên Vercel từ repo này. `vercel.json` ở gốc repo đã khai báo lệnh cài (`npm --prefix server ci --include=dev`) và lệnh dựng (`npm --prefix server run vercel-build`).
+2. Vào Storage (Marketplace) của dự án, thêm **Turso** gói miễn phí. Vercel tự thêm `TURSO_DATABASE_URL` và `TURSO_AUTH_TOKEN` (có thể kèm tiền tố, `db.ts` vẫn nhận).
+3. Thêm biến môi trường cho Production (chọn kiểu Secret):
+   - `GEMINI_API_KEY`: khóa Gemini.
+   - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (từ 8 ký tự): tài khoản quản trị. Trên mạng không có tài khoản quản trị mặc định.
+   - Tùy chọn `DEMO_ACCOUNTS=0` để tắt hai tài khoản demo An/Bình.
+
+**Mỗi lần deploy** (từ thư mục gốc repo):
+
+```bash
+npx vercel@latest deploy --prod
+```
+
+Bước dựng (`server/scripts/vercel-build.mjs`) sẽ: tạo hoặc bổ sung bảng trên Turso (`scripts/db-apply.ts`, chỉ thêm, không xóa dữ liệu), seed tài khoản demo và quản trị nếu chưa có, đóng gói hàm API bằng esbuild và chép `ui-v2`. Nếu nối dự án Vercel với GitHub (Settings › Git) thì mỗi lần merge vào `main` sẽ tự deploy.
+
+**Lưu ý:**
+
+- Mỗi lần deploy, mật khẩu quản trị được đặt lại theo `ADMIN_PASSWORD`. Quên mật khẩu thì sửa biến đó rồi deploy lại, hoặc chạy `node --env-file=<tệp env tải bằng vercel env pull> scripts/set-admin-password.ts` trong `server/`.
+- Môi trường Preview dùng chung cơ sở dữ liệu Turso với Production.
+- Trước buổi demo, vào `admin-users.html` bấm "Đặt lại dữ liệu mẫu" để An quay về trạng thái chưa chẩn đoán.
+- Mỗi phản hồi có tiêu đề `Server-Timing` (DevTools › Network) cho biết máy chủ xử lý mất bao lâu, để phân biệt chậm do máy chủ hay do mạng.
 
 ## Chạy web tĩnh không backend (`ui-v2`)
 
@@ -77,7 +101,7 @@ Lớp chuyển động bổ sung (`ui-v2/motion.js`): 24 họ có khóa (nét v�
 
 Bình (`binh@…`) đã làm chẩn đoán từ "hôm qua": cùng bài "Vòng lặp" nhưng dài 60 phút, không ôn tiên quyết, không có phần lỗi từng mắc — điểm khác biệt cá nhân hóa của đề tài.
 
-Chưa làm (để ngỏ): Thêm/Nối/Gộp nút trên bản đồ, nhập từ thư viện số (cần extension), thời khóa biểu "Lên lớp" (cần đọc cổng đào tạo), màn Luyện tập/Tiến độ/Quản trị người dùng.
+Chưa làm (để ngỏ): nhập từ thư viện số và lấy thời khóa biểu từ cổng đào tạo UTT (cổng cần đăng nhập, không có API; hướng dự kiến là extension trình duyệt), đọc tệp Office đời cũ (.doc, .ppt).
 
 Khung app ("khung B", chọn ngày 09/09): sidebar hổ phách hẹp 232 px (6 mục chính + nhóm "Khác" + thẻ gợi ý có minh họa đổi theo trang) · panel trắng bo 28 px có thanh tiêu đề cùng hàng ô tìm kiếm · rail phải 300 px (hồ sơ, lịch, mục lục, ngữ cảnh…); màn quản trị không có rail. Mỗi màn đúng 1 khối nhấn (than hoặc hổ phách) và ≥3 hình thức trình bày (thẻ tint, bảng trần, dải số, sơ đồ, minh họa). Minh họa dùng các họ asset miễn ghi công (Open Doodles, Iconoodle spot blob, doodle icons); `ui-v2/assets/` chỉ giữ những tệp các trang đang dùng.
 
@@ -85,5 +109,5 @@ Khung app ("khung B", chọn ngày 09/09): sidebar hổ phách hẹp 232 px (6 m
 
 | Thư mục / file | Nội dung |
 |---|---|
-| `ui-v2/` | Landing, đăng nhập và 8 màn app theo luồng demo (`app-*.html`, `admin-costs.html`; khung chung `app.css` + `shell.js` + `icons.js`); tài liệu thiết kế và biên bản review để ngoài repo |
-| `server/` | Backend: `src/routes` (API), `src/services` (nghiệp vụ), `src/domain` (3 thuật toán thuần + cấu hình), `src/ai` (Gemini: bài học, bản đồ, đề chẩn đoán), `prisma/` (schema 20 bảng + seed) |
+| `ui-v2/` | Landing, đăng nhập, 10 màn sinh viên (`app-*.html`) và 5 màn quản trị (`admin-*.html`); khung chung `app.css` + `shell.js` + `icons.js`); tài liệu thiết kế và biên bản review để ngoài repo |
+| `server/` | Backend: `src/routes` (API), `src/services` (nghiệp vụ), `src/domain` (3 thuật toán thuần + cấu hình), `src/ai` (Gemini: bài học, bản đồ, đề chẩn đoán), `prisma/` (schema 22 bảng + seed), `scripts/` (dựng cho Vercel, tạo bảng Turso, đặt lại mật khẩu quản trị) |
