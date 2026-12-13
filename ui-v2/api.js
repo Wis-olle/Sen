@@ -97,7 +97,10 @@
 
   /* ảnh đại diện: bộ Notionists của Zoish (CC0) qua DiceBear, sinh từ seed */
   const avatarUrl = seed => "https://api.dicebear.com/9.x/notionists/svg?seed=" + encodeURIComponent(seed);
-  window.SEN_API = { avatarUrl, api, poll, param, safe, esc, ApiError, course, coursePicker, setCourse: store.set };
+  /* màu nền ảnh (lớp .avbg-*): người dùng chọn; chưa chọn thì lấy theo seed để mỗi người một màu */
+  const AV_BG = ['sky', 'mint', 'peach', 'lav', 'amber', 'sun'];
+  const avatarBg = (seed, bg) => AV_BG.includes(bg) ? bg : AV_BG[[...String(seed)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % AV_BG.length];
+  window.SEN_API = { avatarUrl, avatarBg, AV_BG, api, poll, param, safe, esc, ApiError, course, coursePicker, setCourse: store.set };
 
   /* Tự kiểm (mở console): SEN_API.check() — im lặng nếu bộ lọc HTML còn đúng */
   window.SEN_API.check = () => {

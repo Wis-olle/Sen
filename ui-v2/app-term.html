@@ -34,6 +34,11 @@
   .avs button[aria-checked=true]{border-color:var(--ink)}
   .avs button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   .avs img{width:100%;height:100%;display:block}
+  .avc{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .avc button{width:30px;height:30px;border-radius:50%;border:1px solid rgba(29,29,29,.3);padding:0;transition:transform .2s}
+  .avc button:hover{transform:scale(1.08)}
+  .avc button[aria-checked=true]{outline:2px solid var(--ink);outline-offset:2px}
+  .avc button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   .rail .fld{font-size:12.5px}
   .rail form{display:grid;gap:10px}
   @media (max-width:700px){.cs .when{text-align:left}.pf{padding:16px}.slots{grid-template-columns:44px repeat(7,minmax(0,1fr));gap:4px}.slots .pt small{display:none}}
@@ -55,7 +60,7 @@
       <div class="sec-h" id="ho-so"><h2>Hồ sơ học tập</h2></div>
       <form class="card pf" id="pf">
         <div class="frm">
-          <div class="fld full">Ảnh đại diện<small>Bấm để chọn, rồi Lưu hồ sơ.</small><div class="avs" id="avs" role="radiogroup" aria-label="Ảnh đại diện"></div><button class="btn btn-ghost btn-xs" type="button" id="avMore" style="justify-self:start">Đổi bộ khác</button></div>
+          <div class="fld full">Ảnh đại diện<small>Bấm để chọn, rồi Lưu hồ sơ.</small><div class="avs" id="avs" role="radiogroup" aria-label="Ảnh đại diện"></div><button class="btn btn-ghost btn-xs" type="button" id="avMore" style="justify-self:start">Đổi bộ khác</button><span class="small muted">Màu nền</span><div class="avc" id="avc" role="radiogroup" aria-label="Màu nền ảnh đại diện"></div></div>
           <label class="fld">Họ và tên<input class="in" name="fullName" maxlength="80" required /></label>
           <label class="fld">Ngành<input class="in" name="major" maxlength="80" /></label>
           <label class="fld">Khóa<input class="in" name="cohort" maxlength="20" placeholder="K64" /></label>
@@ -167,7 +172,8 @@
     ['fullName', 'major', 'cohort', 'goal'].forEach(k => { f.elements[k].value = me[k] || ''; });
     const sel = f.elements.sessionMinutes; if (![...sel.options].some(o => +o.value === me.sessionMinutes)) sel.add(new Option(me.sessionMinutes + ' phút', me.sessionMinutes)); sel.value = me.sessionMinutes;
     $$('#fmt button').forEach(b => { const on = b.dataset.v === me.preferredFormat; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', on); });
-    avs();
+    me.avatarBg = A.avatarBg(me.avatar, me.avatarBg);
+    avs(); avc();
     const fs = me.freeSlots || {};
     $('#slots').innerHTML = '<b></b>' + DAYS.map(d => `<b>${d[1]}</b>`).join('') + PARTS.map(([n, def, inPart]) => `<span class="pt">${n}<small>${def.replace('-', '–').replace(/:00/g, 'h')}</small></span>` + DAYS.map(([k, lb]) => { const old = (fs[k] || []).find(s => inPart(+s.split(':')[0])); return `<label title="${lb} ${n.toLowerCase()} ${old || def}"><input type="checkbox" data-d="${k}" value="${old || def}" ${old ? 'checked' : ''} aria-label="${lb} ${n}" />${SEN.ic('check')}</label>`; }).join('')).join('');
     if (/@sv\.utt\.edu\.vn$/.test(me.email) && /^(an|binh)@/.test(me.email)) { $('#pw button').disabled = true; $('#btnDel').disabled = true; $('#pw small').textContent = 'Tài khoản demo không đổi mật khẩu được'; }
@@ -176,17 +182,27 @@
   const seed = () => Math.random().toString(36).slice(2, 10);
   function avs() {
     const list = [me.avatar, ...Array.from({ length: 7 }, seed)];
-    $('#avs').innerHTML = list.map((v, i) => `<button type="button" role="radio" aria-checked="${v === me.avatar}" aria-label="Ảnh ${i + 1}" data-v="${esc(v)}"><img src="${A.avatarUrl(v)}" alt="" width="56" height="56" /></button>`).join('');
+    $('#avs').innerHTML = list.map((v, i) => `<button class="avbg-${me.avatarBg}" type="button" role="radio" aria-checked="${v === me.avatar}" aria-label="Ảnh ${i + 1}" data-v="${esc(v)}"><img src="${A.avatarUrl(v)}" alt="" width="56" height="56" /></button>`).join('');
   }
   $('#avs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; me.avatar = b.dataset.v; $$('#avs button').forEach(x => x.setAttribute('aria-checked', x === b)); });
   $('#avMore').addEventListener('click', avs);
+  const BG_NAME = { sky: 'Xanh trời', mint: 'Xanh lá', peach: 'Đào', lav: 'Tím', amber: 'Kem vàng', sun: 'Vàng' };
+  function avc() {
+    $('#avc').innerHTML = A.AV_BG.map(k => `<button class="avbg-${k}" type="button" role="radio" aria-checked="${k === me.avatarBg}" aria-label="${BG_NAME[k]}" title="${BG_NAME[k]}" data-v="${k}"></button>`).join('');
+  }
+  $('#avc').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    me.avatarBg = b.dataset.v;
+    $$('#avc button').forEach(x => x.setAttribute('aria-checked', x === b));
+    $$('#avs button').forEach(x => { x.className = 'avbg-' + me.avatarBg; });
+  });
   $('#fmt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; me.preferredFormat = b.dataset.v; $$('#fmt button').forEach(x => { x.classList.toggle('is-on', x === b); x.setAttribute('aria-checked', x === b); }); });
   $('#pf').addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target, freeSlots = {};
     $$('#slots input:checked').forEach(i => (freeSlots[i.dataset.d] = freeSlots[i.dataset.d] || []).push(i.value));
     const b = $('#pf [type=submit]'); b.disabled = true;
-    try { const r = await A.api('/api/me', { method: 'PATCH', body: { fullName: f.elements.fullName.value, major: f.elements.major.value, cohort: f.elements.cohort.value, goal: f.elements.goal.value, sessionMinutes: +f.elements.sessionMinutes.value, preferredFormat: me.preferredFormat, avatar: me.avatar, freeSlots } }); say(r.message); $('#pfNote').textContent = 'Lộ trình các môn đã xếp lại theo hồ sơ mới.'; }
+    try { const r = await A.api('/api/me', { method: 'PATCH', body: { fullName: f.elements.fullName.value, major: f.elements.major.value, cohort: f.elements.cohort.value, goal: f.elements.goal.value, sessionMinutes: +f.elements.sessionMinutes.value, preferredFormat: me.preferredFormat, avatar: me.avatar, avatarBg: me.avatarBg, freeSlots } }); say(r.message); $('#pfNote').textContent = 'Lộ trình các môn đã xếp lại theo hồ sơ mới.'; }
     catch (err) { oops(err); }
     b.disabled = false;
   });

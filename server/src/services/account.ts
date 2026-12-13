@@ -81,6 +81,10 @@ export async function updateProfile(student: StudentRow, body: Record<string, an
     if (typeof body.avatar !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(body.avatar)) throw fail(400, "VALIDATION_ERROR", "Ảnh đại diện không hợp lệ");
     data.avatar = body.avatar;
   }
+  if (body.avatarBg !== undefined) {
+    if (!['sky', 'mint', 'peach', 'lav', 'amber', 'sun'].includes(body.avatarBg)) throw fail(400, "VALIDATION_ERROR", "Màu nền không hợp lệ");
+    data.avatarBg = body.avatarBg;
+  }
   if (body.preferredFormat !== undefined) {
     if (!FORMATS.includes(body.preferredFormat)) throw fail(400, 'VALIDATION_ERROR', 'Cách học không hợp lệ');
     data.preferredFormat = body.preferredFormat;

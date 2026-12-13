@@ -44,6 +44,7 @@ model Student {
   preferredFormat String // reading | example | exercise
   sessionMinutes  Int          @default(30)
   avatar          String?      @default(cuid()) // seed ảnh Notionists (DiceBear, CC0); null ở tài khoản cũ → dùng id
+  avatarBg        String? // sky | mint | peach | lav | amber | sun; null → giao diện tự chọn theo seed
   enrollments     Enrollment[]
   materials       Material[]
   masteries       Mastery[]

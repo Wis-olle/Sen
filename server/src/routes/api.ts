@@ -37,7 +37,7 @@ api.get('/me', async (c) => {
   const active = enrs.sort((a, b) => rank(a) - rank(b))[0];
   return c.json({
     id: s.id, fullName: s.fullName, initial: initialOf(s.fullName), studentCode: s.studentCode, major: s.major, cohort: s.cohort,
-    email: user.email, freeSlots: s.freeSlots, goal: s.goal, preferredFormat: s.preferredFormat, sessionMinutes: s.sessionMinutes, role: user.role, avatar: s.avatar || s.id,
+    email: user.email, freeSlots: s.freeSlots, goal: s.goal, preferredFormat: s.preferredFormat, sessionMinutes: s.sessionMinutes, role: user.role, avatar: s.avatar || s.id, avatarBg: s.avatarBg,
     activeCourseId: active?.courseId ?? null, term: active?.course.term ?? null,
   });
 });

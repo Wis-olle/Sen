@@ -115,7 +115,7 @@
     const pill = $('#secCourses .pill');
     if (pill && pill.firstChild) pill.firstChild.textContent = s.fullName.trim().split(/\s+/).pop();
     const av = $('.prof .av img');
-    if (av && s.avatar) { av.src = SEN_API.avatarUrl(s.avatar); av.hidden = false; }
+    if (av && s.avatar) { av.src = SEN_API.avatarUrl(s.avatar); av.hidden = false; av.parentElement.classList.add('avbg-' + SEN_API.avatarBg(s.avatar, s.avatarBg)); }
     const prof = $('.prof small');
     if (prof) prof.textContent = [s.major, s.cohort, s.goal && 'mục tiêu: ' + s.goal].filter(Boolean).join(' · ');
   });
