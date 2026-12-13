@@ -12,6 +12,8 @@ import type { Context } from 'hono';
 
 export const app = new Hono<AuthEnv>();
 app.use('*', secureHeaders());
+// thời gian xử lý trong máy chủ (không tính đường truyền) — xem ở DevTools › Network › Timing
+app.use('*', async (c, next) => { const t = performance.now(); await next(); c.header('Server-Timing', `app;dur=${Math.round(performance.now() - t)}`); });
 
 app.onError((err, c) => {
   if (err instanceof HttpError) return c.json(errorJson(err), err.status as 400);

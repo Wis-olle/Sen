@@ -23,7 +23,7 @@ await build({
   banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
 });
 const json = (p, o) => writeFileSync(p, JSON.stringify(o, null, 2));
-json(`${fn}/.vc-config.json`, { runtime: 'nodejs24.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false, maxDuration: 300, regions: ['sin1'] });
+json(`${fn}/.vc-config.json`, { runtime: 'nodejs24.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false, maxDuration: 300, regions: ['iad1'] }); // cùng khu vực với Turso (aws-us-east-1): mỗi truy vấn ~1 ms thay vì ~220 ms đi về Singapore–Mỹ
 json(`${fn}/package.json`, { type: 'module' });
 json(`${out}/config.json`, {
   version: 3,
