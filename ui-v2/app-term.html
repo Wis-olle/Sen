@@ -202,7 +202,7 @@
     const f = e.target, freeSlots = {};
     $$('#slots input:checked').forEach(i => (freeSlots[i.dataset.d] = freeSlots[i.dataset.d] || []).push(i.value));
     const b = $('#pf [type=submit]'); b.disabled = true;
-    try { const r = await A.api('/api/me', { method: 'PATCH', body: { fullName: f.elements.fullName.value, major: f.elements.major.value, cohort: f.elements.cohort.value, goal: f.elements.goal.value, sessionMinutes: +f.elements.sessionMinutes.value, preferredFormat: me.preferredFormat, avatar: me.avatar, avatarBg: me.avatarBg, freeSlots } }); say(r.message); $('#pfNote').textContent = 'Lộ trình các môn đã xếp lại theo hồ sơ mới.'; }
+    try { const r = await A.api('/api/me', { method: 'PATCH', body: { fullName: f.elements.fullName.value, major: f.elements.major.value, cohort: f.elements.cohort.value, goal: f.elements.goal.value, sessionMinutes: +f.elements.sessionMinutes.value, preferredFormat: me.preferredFormat, avatar: me.avatar, avatarBg: me.avatarBg, freeSlots } }); say(r.message); SEN.paintAvatar(me.avatar, me.avatarBg); $('#pfNote').textContent = 'Lộ trình các môn đã xếp lại theo hồ sơ mới.'; }
     catch (err) { oops(err); }
     b.disabled = false;
   });

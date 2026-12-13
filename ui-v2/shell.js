@@ -106,7 +106,16 @@
     set('.sb-user small', s.role === 'admin' ? s.email : [s.studentCode, s.cohort].filter(Boolean).join(' · '));
     set('.me .nm', short);
     $$('.sb-user .av, .me .av').forEach(a => { a.textContent = ini; });
+    if (s.avatar) SEN.paintAvatar(s.avatar, s.avatarBg);
   });
+  /* ảnh đại diện ở thanh bên + thanh trên (trang Hồ sơ gọi lại sau khi lưu) */
+  SEN.paintAvatar = (seed, bg) => {
+    const A = window.SEN_API; if (!A || !A.avatarUrl) return;
+    $$('.sb-user .av, .me .av').forEach(a => {
+      a.className = 'av avbg-' + A.avatarBg(seed, bg);
+      a.innerHTML = `<img src="${A.avatarUrl(seed)}" alt="" width="34" height="34" />`;
+    });
+  };
 
   /* Đăng xuất: POST /api/auth/logout rồi mới sang login.html (hợp đồng §3.2) */
   document.addEventListener('click', e => {
