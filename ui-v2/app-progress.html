@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tiến độ — Sen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@1,9..144,500;1,9..144,600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="app.css" />
+<style>
+/* ---- riêng Tiến độ ---- */
+  .strip{margin-bottom:16px}
+  .viz-card{background:var(--white);border:1px solid var(--line-2);margin-bottom:22px}
+  .viz svg{display:block;width:100%;height:auto;overflow:visible}
+  .viz .gridl{stroke:var(--line-2);stroke-width:1}.viz .base{stroke:var(--line);stroke-width:1.5}
+  .viz .ax{font-family:var(--num);font-size:11px;fill:var(--muted);font-weight:500}
+  .viz .bar{transform-origin:50% 100%;transform-box:fill-box}
+  .viz .hit{fill:transparent}
+  .lg{display:flex;gap:16px;font-size:12.5px;color:var(--ink-2)}
+  .lg span{display:inline-flex;align-items:center;gap:6px}.lg i{width:10px;height:10px;border-radius:3px}
+  .list .mbar{width:100%;min-width:90px}
+  .tip{position:absolute;z-index:60;pointer-events:none;background:var(--ink);color:var(--white);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.35;opacity:0;transform:translate(-50%,calc(-100% - 8px));transition:opacity .15s}
+  .tip.show{opacity:1}.tip b{font-family:var(--num);color:var(--amber)}
+  .mem .switch{margin-top:6px}
+  @media (max-width:700px){.list .hide-sm{display:none}}
+</style>
+</head>
+<body data-page="progress" data-role="student" data-title="Tiến độ" data-promo="plan">
+<div class="app">
+  <aside class="sb" id="sb"></aside>
+  <main class="main" id="main">
+    <header class="tb" id="tb"></header>
+    <div class="content">
+<div class="ph">
+        <div><p class="eyebrow" id="crumb">Tiến độ</p></div>
+        <div class="ph-actions"><span id="pickSlot"></span><a class="btn btn-dark btn-sm" href="app-practice.html">Luyện 5 câu</a></div>
+      </div>
+      <p class="empty" id="none" hidden></p>
+      <div id="body">
+      <div class="strip" data-reveal>
+        <div class="stile is-ink"><span class="lbl">Sẵn sàng thi</span><span class="val"><span id="tReady" data-nocount>–</span><small>/100</small></span><span class="sub" id="tReadySub"></span></div>
+        <div class="stile" style="background:var(--tint-mint)"><span class="lbl">Khái niệm đã vững</span><span class="val"><span id="tStrong" data-nocount>–</span><small id="tStrongAll"></small></span><span class="sub" id="tStrongSub"></span></div>
+        <div class="stile" style="background:var(--tint-sky)"><span class="lbl">Trả lời đúng</span><span class="val"><span id="tAcc" data-nocount>–</span><small>%</small></span><span class="sub" id="tAccSub"></span></div>
+        <div class="stile"><span class="lbl">Chuỗi ngày học</span><span class="val"><span id="tStreak" data-nocount>–</span><small>ngày</small></span><span class="sub" id="tStreakSub"></span></div>
+      </div>
+      <article class="card viz-card" data-reveal>
+        <div class="card-h"><h2>Câu đã trả lời, 14 ngày</h2><div class="lg"><span><i style="background:var(--ok)"></i>Đúng</span><span><i style="background:var(--m2a)"></i>Sai</span></div></div>
+        <div class="viz" id="viz"></div>
+      </article>
+      <div class="sec-h"><h2>Mức thành thạo từng khái niệm</h2><span class="tag tag--soft" id="thr"></span><a class="link-arrow" href="app-map.html">Mở bản đồ <svg class="ic" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></div>
+      <table class="list"><thead><tr><th>Khái niệm</th><th style="width:34%">Mức</th><th class="n">Điểm</th><th class="hide-sm">Bậc</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+      <div class="frm-acts"><button class="btn btn-ghost btn-sm" type="button" id="btnRetest" hidden><svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg>Làm lại bài chẩn đoán</button></div>
+      </div>
+    </div>
+  </main>
+<aside class="rail" aria-label="Bài đã học và trí nhớ">
+    <div class="rh"><h2>Bài đã học</h2><div class="prog" id="lessons"></div></div>
+    <div class="rh"><h2>Hệ thống nhớ gì về bạn</h2><p class="small muted">Tắt mục nào thì bài sau không dùng mục đó nữa.</p><div id="mems"></div></div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.0/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.0/ScrollTrigger.min.js"></script>
+<script src="api.js"></script>
+<script src="icons.js"></script>
+<script src="shell.js"></script>
+<script src="motion.js"></script>
+<script src="motion-assets.js"></script>
+<script>
+/* Tiến độ: GET /api/courses/{id}/progress. Biểu đồ cột chồng đúng/sai 14 ngày, một trục, có nhãn trợ năng. */
+(function () {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const A = SEN_API, esc = A.esc, rm = SEN.rm, oops = e => SEN.toast(e.message, 'triangle-alert');
+  let course = null;
+  const tip = document.createElement('div'); tip.className = 'tip'; document.body.appendChild(tip);
+
+  function chart(days) {
+    const W = 680, H = 190, L = 30, R = 6, T = 10, B = 26, pw = W - L - R, ph = H - T - B, bw = Math.min(28, pw / days.length - 10);
+    const peak = Math.max(4, ...days.map(d => d.total)), step = Math.ceil(peak / 4), max = step * 4;
+    let s = '';
+    for (let i = 0; i <= 4; i++) { const y = T + ph - i / 4 * ph; s += `<line class="${i ? 'gridl' : 'base'}" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text class="ax" x="${L - 8}" y="${y + 4}" text-anchor="end">${i * step}</text>`; }
+    days.forEach((d, i) => {
+      const x = L + (i + .5) * pw / days.length - bw / 2, hg = d.correct / max * ph, hb = (d.total - d.correct) / max * ph, y0 = T + ph;
+      const r = h => Math.min(4, h);
+      if (hg) s += `<rect class="bar" x="${x}" y="${y0 - hg}" width="${bw}" height="${hg}" rx="${hb ? 0 : r(hg)}" fill="var(--ok)"/>`;
+      if (hb) s += `<rect class="bar" x="${x}" y="${y0 - hg - hb - (hg ? 2 : 0)}" width="${bw}" height="${hb}" rx="${r(hb)}" fill="var(--m2a)"/>`;
+      if (i % 2 === 1 || i === days.length - 1) s += `<text class="ax" x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${i === days.length - 1 ? 'Hôm nay' : d.label}</text>`;
+      s += `<rect class="hit" data-i="${i}" x="${x - 5}" y="${T}" width="${bw + 10}" height="${ph}"/>`;
+    });
+    $('#viz').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Số câu trả lời 14 ngày: ${days.filter(d => d.total).map(d => `${d.label} đúng ${d.correct} trên ${d.total}`).join('; ') || 'chưa có câu nào'}">${s}</svg>`;
+    const svg = $('#viz svg');
+    svg.addEventListener('mouseover', e => { const h = e.target.closest('.hit'); if (!h) return; const d = days[+h.dataset.i], r = h.getBoundingClientRect(); tip.innerHTML = `${d.label} · <b>${d.correct}/${d.total}</b> câu đúng`; tip.style.left = r.left + r.width / 2 + scrollX + 'px'; tip.style.top = r.top + scrollY + 'px'; tip.classList.add('show'); });
+    svg.addEventListener('mouseout', () => tip.classList.remove('show'));
+    if (!rm && window.gsap) gsap.from($$('.bar', svg), { scaleY: 0, duration: .6, stagger: .02, ease: 'power3.out' });
+  }
+
+  const KIND = { misconception: ['nhầm lẫn', 'kind--mis', 'brain'], effective_explanation: ['cách hiểu tốt', 'kind--eff', 'lightbulb'], preference: ['sở thích', 'kind--pref', 'star'] };
+  async function load() {
+    course = await A.course(); A.coursePicker($('#pickSlot'));
+    const none = h => { $('#none').innerHTML = h; $('#none').hidden = false; $('#body').hidden = true; };
+    if (!course) return none('<b>Bạn chưa có môn học nào</b><a class="link-arrow" href="app-term.html">Thêm môn học</a>');
+    let p; try { p = await A.api('/api/courses/' + encodeURIComponent(course) + '/progress'); } catch (e) { return oops(e); }
+    $('#crumb').textContent = 'Tiến độ · ' + p.courseName + (p.daysToExam != null ? ` · thi còn ${p.daysToExam} ngày` : '');
+    if (!p.concepts.length) return none('<b>Môn này chưa có bản đồ kiến thức</b><a class="link-arrow" href="app-library.html">Tải tài liệu để bắt đầu</a>');
+    $('#tReady').textContent = p.assessed ? p.readiness : '–'; $('#tReadySub').textContent = p.assessed ? 'trung bình mọi khái niệm của môn' : 'làm bài chẩn đoán để biết';
+    $('#tStrong').textContent = p.strong; $('#tStrongAll').textContent = '/ ' + p.concepts.length; $('#tStrongSub').textContent = 'từ ' + p.threshold + ' điểm trở lên';
+    $('#tAcc').textContent = p.accuracy14 == null ? '–' : p.accuracy14; $('#tAccSub').textContent = p.answered14 + ' câu trong 14 ngày';
+    $('#tStreak').textContent = p.streak; $('#tStreakSub').textContent = p.streak ? 'có làm bài mỗi ngày' : 'hôm nay chưa làm câu nào';
+    $('#thr').textContent = `${p.concepts.length - p.strong} dưới ngưỡng ${p.threshold}`;
+    chart(p.days);
+    $('#rows').innerHTML = p.concepts.map(c => `<tr class="r"><td><b>${esc(c.name)}</b></td><td><div class="mbar m-${c.level}"><i style="--p:${c.score}"></i></div></td><td class="n">${c.assessed ? c.score : '–'}</td><td class="hide-sm">${c.assessed ? `<span class="lvl lvl-${c.level}">${esc(c.levelLabel)}</span>` : '<span class="small muted">chưa đo</span>'}</td><td><a class="btn btn-ghost btn-xs" href="app-practice.html?course=${encodeURIComponent(course)}&concept=${encodeURIComponent(c.conceptId)}">Luyện</a></td></tr>`).join('');
+    $('#btnRetest').hidden = !p.assessed;
+    $('#lessons').innerHTML = p.lessons.map(l => `<a class="pr" href="${l.href}"><span class="ring" style="--p:${Math.round(l.correct / Math.max(1, l.total) * 100)}"></span><div><b>${esc(l.conceptName)}</b><small>đúng ${l.correct}/${l.total} · ${esc(l.date)}</small></div>${SEN.ic('chevron-right')}</a>`).join('') || '<p class="small muted">Chưa học bài nào.</p>';
+    $('#mems').innerHTML = p.memories.slice(0, 8).map(m => { const [lb, cls, i] = KIND[m.kind] || KIND.preference; return `<div class="mem">${SEN.ic(i)}<div><b>${esc(m.text)}</b><span class="kind ${cls}" style="margin-left:0">${lb}</span><small>${esc(m.evidence || '')}</small><label class="switch"><input type="checkbox" data-mem="${esc(m.id)}" ${m.active ? 'checked' : ''} />Dùng khi soạn bài</label></div></div>`; }).join('') || '<p class="small muted">Chưa có. Làm bài chẩn đoán và luyện tập để hệ thống hiểu bạn.</p>';
+  }
+  document.addEventListener('change', async e => { const m = e.target.closest('[data-mem]'); if (!m) return; try { await A.api('/api/memories/' + encodeURIComponent(m.dataset.mem), { method: 'PATCH', body: { active: m.checked } }); } catch (err) { m.checked = !m.checked; oops(err); } });
+  $('#btnRetest').addEventListener('click', () => { location.href = 'app-diagnostic.html?regenerate=1&course=' + encodeURIComponent(course); });
+  load();
+})();
+</script>
+</body>
+</html>

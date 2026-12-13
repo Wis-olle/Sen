@@ -4,6 +4,10 @@ import { getCookie } from 'hono/cookie';
 import { prisma } from './db.ts';
 
 export const SESSION_COOKIE = 'sid';
+
+/** Hai sinh viên mẫu để trình bày (mật khẩu công khai trong mã nguồn) — không đổi mật khẩu được, quản trị đặt lại dữ liệu bằng một nút. */
+export const DEMO_EMAILS = ['an@sv.utt.edu.vn', 'binh@sv.utt.edu.vn'];
+export const demoEnabled = () => process.env.DEMO_ACCOUNTS !== '0';
 const SESSION_DAYS = 30;
 
 // scrypt có sẵn trong Node, không cần bcrypt. Lưu dạng "salt:hash" hex.
@@ -51,5 +55,10 @@ export const requireUser: MiddlewareHandler<AuthEnv> = async (c, next) => {
   const user = await getSessionUser(getCookie(c, SESSION_COOKIE));
   if (!user) return c.json({ error: { code: 'UNAUTHENTICATED', message: 'Bạn chưa đăng nhập hoặc phiên đã hết hạn.' } }, 401);
   c.set('user', user);
+  await next();
+};
+
+export const requireAdmin: MiddlewareHandler<AuthEnv> = async (c, next) => {
+  if (c.get('user').role !== 'admin') return c.json({ error: { code: 'FORBIDDEN', message: 'Chỉ quản trị xem được' } }, 403);
   await next();
 };

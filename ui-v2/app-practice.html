@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Luyện tập — Sen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@1,9..144,500;1,9..144,600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="app.css" />
+<style>
+/* ---- riêng Luyện tập ---- */
+  .go-card{display:grid;grid-template-columns:200px minmax(0,1fr);gap:8px 26px;align-items:center;padding:22px 28px}
+  .go-card :is(img,svg.inl){width:200px;height:auto}
+  .go-card h2{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.2;margin-bottom:6px}
+  .go-card p{font-size:14.5px;color:var(--ink-2);max-width:52ch}
+  .go-row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:16px}
+  .go-row .fld{flex:1 1 220px;max-width:320px}
+  .go-row .in{border-color:transparent;background:rgba(255,255,255,.75)}
+  .go-row .btn{height:44px}
+  .quiz{padding:24px 26px}
+  .q-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  .dots{display:flex;gap:6px;margin-left:auto}
+  .dots i{width:26px;height:6px;border-radius:999px;background:var(--cream-deep);transition:background .25s}
+  .dots i.is-done{background:var(--amber)}.dots i.is-cur{background:var(--ink)}
+  .q-text{font-size:clamp(18px,1.5vw,22px);font-weight:700;letter-spacing:-.015em;line-height:1.35;margin:0 0 20px;max-width:60ch}
+  .q-text code,.opt code,.res code{font-family:var(--num);font-weight:700;background:var(--cream);border-radius:6px;padding:1px 6px;font-size:.9em}
+  .opts{display:grid;gap:10px}
+  .opt{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:14px;border:1.5px solid var(--line-2);background:var(--white);text-align:left;font-size:15px;line-height:1.4;transition:border-color .2s,background .2s}
+  .opt:hover{border-color:var(--amber-soft);background:#fffdf8}
+  .opt .k{width:30px;height:30px;border-radius:50%;background:var(--cream);display:grid;place-items:center;font-family:var(--num);font-weight:700;font-size:13px;flex:none;transition:background .2s,color .2s}
+  .opt.is-on{border-color:var(--ink);background:var(--cream)}
+  .opt.is-on .k{background:var(--ink);color:var(--amber)}
+  .q-nav{display:flex;align-items:center;gap:12px;margin-top:20px;flex-wrap:wrap}
+  .q-nav .sp{flex:1}
+  .res{display:grid;gap:10px;margin-top:16px}
+  .ri{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:14px 16px;border-radius:16px;background:var(--white);border:1px solid var(--line-2)}
+  .ri>.ic{width:26px;height:26px;margin-top:1px}
+  .ri.ok>.ic{color:var(--ok)}.ri.no>.ic{color:var(--danger)}
+  .ri b{font-size:15px;line-height:1.4}
+  .ri p{font-size:14px;color:var(--ink-2);line-height:1.55;margin-top:4px}
+  .ri small{font-size:12.5px;color:var(--muted)}
+  .moves{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  @media (max-width:700px){.go-card{grid-template-columns:1fr;padding:20px}.go-card :is(img,svg.inl){width:150px}.quiz{padding:18px 16px}.q-nav .btn{min-height:44px}}
+</style>
+</head>
+<body data-page="practice" data-role="student" data-title="Luyện tập" data-promo="lesson">
+<div class="app">
+  <aside class="sb" id="sb"></aside>
+  <main class="main" id="main">
+    <header class="tb" id="tb"></header>
+    <div class="content">
+<div class="ph">
+        <div><p class="eyebrow" id="crumb">Luyện tập</p><p class="sub">Câu bạn từng sai hỏi lại trước, rồi tới khái niệm yếu nhất. Không tính vào điểm môn.</p></div>
+        <div class="ph-actions"><span id="pickSlot"></span></div>
+      </div>
+
+      <section class="card card--amber go-card" id="start" data-reveal>
+        <img class="spot" src="assets/doodles/rolling-blue.svg" alt="" width="800" height="600" data-float />
+        <div>
+          <h2 id="startTitle">Luyện 5 câu nhé?</h2>
+          <p id="startSub">Khoảng 5 phút. Làm xong là mức thành thạo và lộ trình cập nhật ngay.</p>
+          <div class="go-row" id="startRow">
+            <label class="fld">Khái niệm<select class="in" id="concept"><option value="">Để hệ thống chọn</option></select></label>
+            <button class="btn btn-dark btn-sm" type="button" id="btnStart">Bắt đầu</button>
+            <button class="btn btn-white btn-sm" type="button" id="btnFresh" title="AI soạn câu chưa từng hỏi">Soạn câu mới</button>
+          </div>
+        </div>
+      </section>
+
+      <article class="card card--white quiz" id="quiz" hidden>
+        <div class="q-top"><span class="tag" id="qConcept"></span><span class="tag tag--soft" id="qRetry" hidden><svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg>từng sai</span><span class="dots" id="dots" aria-hidden="true"></span></div>
+        <p class="q-text" id="qText" tabindex="-1"></p>
+        <div class="opts" id="opts" role="radiogroup" aria-label="Phương án"></div>
+        <div class="q-nav"><button class="btn btn-ghost btn-sm" type="button" id="btnPrev"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>Câu trước</button><span class="sp"></span><button class="btn btn-dark btn-sm" type="button" id="btnNext" disabled>Câu tiếp</button></div>
+      </article>
+
+      <section id="result" hidden>
+        <div class="strip">
+          <div class="stile is-ink"><span class="lbl">Lượt này</span><span class="val"><span id="rScore" data-nocount>0</span><small id="rTotal">/ 5 câu đúng</small></span><span class="sub" id="rSub"></span></div>
+          <div class="stile" style="background:var(--tint-mint)"><span class="lbl">Thay đổi mức thành thạo</span><div class="moves" id="moves"></div></div>
+        </div>
+        <div class="res" id="res"></div>
+        <div class="frm-acts"><button class="btn btn-dark btn-sm" type="button" id="btnAgain">Luyện lượt nữa</button><a class="btn btn-ghost btn-sm" href="app-plan.html">Xem lộ trình</a></div>
+      </section>
+    </div>
+  </main>
+<aside class="rail" aria-label="Lỗi đang nhớ và khái niệm yếu">
+    <div class="rh"><h2>Cần luyện nhất</h2><div class="prog" id="weak"><p class="small muted">Đang tải…</p></div></div>
+    <div class="rh"><h2>Lỗi đang nhớ</h2><div id="mems"></div></div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.0/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.0/ScrollTrigger.min.js"></script>
+<script src="api.js"></script>
+<script src="icons.js"></script>
+<script src="shell.js"></script>
+<script src="motion.js"></script>
+<script src="motion-assets.js"></script>
+<script>
+/* Luyện tập: POST /api/courses/{id}/practice (câu cũ, thiếu thì AI soạn) → làm lần lượt → POST …/practice/answers → kết quả + mức thành thạo mới. */
+(function () {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const A = SEN_API, esc = A.esc, rm = SEN.rm, oops = e => SEN.toast(e.message, 'triangle-alert');
+  let course = null, D = null, cur = 0, pick = [];
+  const show = id => ['start', 'quiz', 'result'].forEach(x => { $('#' + x).hidden = x !== id; });
+
+  async function rail() {
+    const p = await A.api('/api/courses/' + encodeURIComponent(course) + '/progress');
+    $('#crumb').textContent = 'Luyện tập · ' + p.courseName;
+    const opt = $('#concept').value;
+    $('#concept').innerHTML = '<option value="">Để hệ thống chọn</option>' + p.concepts.map(c => `<option value="${esc(c.conceptId)}">${esc(c.name)}${c.assessed ? ' · ' + c.score + '/100' : ''}</option>`).join('');
+    $('#concept').value = opt;
+    $('#weak').innerHTML = p.concepts.slice(0, 4).map(c => `<button class="pr" type="button" data-c="${esc(c.conceptId)}"><span class="ring" style="--p:${c.score}"></span><div style="text-align:left"><b>${esc(c.name)}</b><small>${c.assessed ? c.score + '/100 · ' + esc(c.levelLabel) : 'chưa chẩn đoán'}</small></div>${SEN.ic('chevron-right')}</button>`).join('') || '<p class="small muted">Chưa có khái niệm nào.</p>';
+    const mis = p.memories.filter(m => m.active && m.kind === 'misconception').slice(0, 4);
+    $('#mems').innerHTML = mis.map(m => `<div class="mem">${SEN.ic('brain')}<div><b>${esc(m.text)}</b><small>${esc(m.evidence || '')}</small></div></div>`).join('') || '<p class="small muted">Chưa ghi nhận lỗi nào.</p>';
+    return p;
+  }
+
+  async function start(fresh, conceptId) {
+    const b = fresh ? $('#btnFresh') : $('#btnStart'), label = b.textContent;
+    $$('#startRow .btn').forEach(x => { x.disabled = true; });
+    b.textContent = 'Đang chuẩn bị…';
+    show('start');
+    try {
+      D = await A.api('/api/courses/' + encodeURIComponent(course) + '/practice', { method: 'POST', body: { conceptId: conceptId || $('#concept').value || undefined, fresh } });
+      if (D.aiError) SEN.toast('AI đang nghỉ nên lượt này dùng câu đã có', 'info');
+      cur = 0; pick = []; show('quiz'); draw();
+    } catch (e) { oops(e); }
+    b.textContent = label;
+    $$('#startRow .btn').forEach(x => { x.disabled = false; });
+  }
+
+  function draw() {
+    const q = D.items[cur], last = cur === D.items.length - 1;
+    $('#qConcept').textContent = q.conceptName; $('#qRetry').hidden = !q.retry;
+    $('#dots').innerHTML = D.items.map((_, i) => `<i class="${i === cur ? 'is-cur' : pick[i] != null ? 'is-done' : ''}"></i>`).join('');
+    $('#qText').innerHTML = `${cur + 1}. ${A.safe(q.questionHtml)}`;
+    $('#opts').innerHTML = q.options.map((o, j) => `<button class="opt${pick[cur] === j ? ' is-on' : ''}" type="button" role="radio" aria-checked="${pick[cur] === j}" data-j="${j}"><span class="k">${'ABCDEF'[j]}</span><span>${A.safe(o)}</span></button>`).join('');
+    $('#btnPrev').disabled = cur === 0;
+    $('#btnNext').disabled = pick[cur] == null; $('#btnNext').textContent = last ? 'Nộp bài' : 'Câu tiếp';
+    if (!rm && window.gsap) gsap.from('#qText, #opts .opt', { y: 8, opacity: 0, duration: .3, stagger: .04, ease: 'power2.out', clearProps: 'all' });
+  }
+
+  async function submit() {
+    const b = $('#btnNext'); b.disabled = true; b.textContent = 'Đang chấm…';
+    let R;
+    try { R = await A.api('/api/courses/' + encodeURIComponent(course) + '/practice/answers', { method: 'POST', body: { answers: D.items.map((q, i) => ({ quizItemId: q.id, optionIndex: pick[i] })) } }); }
+    catch (e) { oops(e); return draw(); }
+    $('#rScore').textContent = R.correct; $('#rTotal').textContent = `/ ${R.total} câu đúng`;
+    $('#rSub').textContent = R.planVersion ? 'Lộ trình đã tính lại thành v' + R.planVersion : '';
+    $('#moves').innerHTML = R.concepts.map(c => `<span class="tag tag--white">${esc(c.conceptName)} <b class="num">${c.from} → ${c.score}</b></span>`).join('');
+    const by = Object.fromEntries(R.perItem.map(x => [x.quizItemId, x]));
+    $('#res').innerHTML = D.items.map((q, i) => { const r = by[q.id];
+      return `<div class="ri ${r.correct ? 'ok' : 'no'}">${SEN.ic(r.correct ? 'circle-check' : 'circle-alert')}<div><b>${A.safe(q.questionHtml)}</b>${r.correct ? '' : `<p>Bạn chọn: ${A.safe(q.options[pick[i]])}</p>`}<p>Đáp án: <b>${A.safe(q.options[r.answer])}</b></p>${r.explanation ? `<p>${A.safe(r.explanation)}</p>` : ''}<small>${esc(q.conceptName)}${r.source ? ' · đoạn ' + esc(r.source) : ''}</small></div></div>`; }).join('');
+    show('result'); scrollTo({ top: 0 });
+    if (R.correct === R.total) document.dispatchEvent(new CustomEvent('sen:finish', { detail: { el: $('#rScore') } }));
+    rail().catch(() => {});
+  }
+
+  $('#opts').addEventListener('click', e => { const b = e.target.closest('.opt'); if (!b) return; pick[cur] = +b.dataset.j; $$('.opt').forEach(x => { const on = x === b; x.classList.toggle('is-on', on); x.setAttribute('aria-checked', on); }); $('#btnNext').disabled = false; });
+  $('#btnNext').addEventListener('click', () => { if (cur === D.items.length - 1) return submit(); cur++; draw(); });
+  $('#btnPrev').addEventListener('click', () => { if (cur) { cur--; draw(); } });
+  $('#btnStart').addEventListener('click', () => start(false));
+  $('#btnFresh').addEventListener('click', () => start(true));
+  $('#btnAgain').addEventListener('click', () => start(false));
+  $('#weak').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b && $('#quiz').hidden) { $('#concept').value = b.dataset.c; start(false, b.dataset.c); } });
+
+  (async () => {
+    course = await A.course(); A.coursePicker($('#pickSlot'));
+    const stop = (t, s, href, a) => { $('#startTitle').textContent = t; $('#startSub').textContent = s; $('#startRow').innerHTML = `<a class="btn btn-dark btn-sm" href="${href}">${a}</a>`; };
+    if (!course) return stop('Bạn chưa có môn học nào', 'Thêm môn, rồi tải tài liệu để hệ thống có cái mà hỏi.', 'app-term.html', 'Thêm môn học');
+    try { const p = await rail(); if (!p.concepts.length) stop('Môn này chưa có bản đồ kiến thức', 'Tải giáo trình hoặc slide lên, vài phút sau là luyện được.', 'app-library.html', 'Tải tài liệu'); }
+    catch (e) { oops(e); }
+    const c = A.param('concept'); if (c) start(false, c);
+  })();
+})();
+</script>
+</body>
+</html>

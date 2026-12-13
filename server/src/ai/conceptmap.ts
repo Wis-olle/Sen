@@ -1,5 +1,5 @@
 // AI đọc các đoạn của một tài liệu → danh sách khái niệm theo thứ tự dạy, quan hệ tiên quyết, đoạn nguồn của từng khái niệm.
-// Môn đã có bản đồ (vd sinh viên thứ hai tải cùng giáo trình) → giữ khái niệm cũ, chỉ gắn đoạn; người sửa luôn thắng (source=human không bị đổi).
+// Môn đã có bản đồ (tải thêm tài liệu) → giữ khái niệm cũ, chỉ gắn đoạn mới; người sửa luôn thắng (source=human không bị đổi).
 import { prisma } from '../db.ts';
 import { CONFIG } from '../domain/config.ts';
 import { fail, shortId } from '../http.ts';
@@ -53,26 +53,38 @@ export async function mapConcepts(materialId: string): Promise<number> {
 
   const key = (s: string) => s.toLocaleLowerCase('vi').replace(/\s+/g, ' ').trim();
   const ids = new Map(existing.map((c) => [key(c.name), c.id]));
-  let ord = existing.length;
-  await prisma.$transaction(async (tx) => {
-    for (const c of out) {
-      let id = ids.get(key(c.name));
-      if (!id) {
-        id = shortId('k');
-        await tx.concept.create({ data: { id, courseId: m.courseId, materialId, name: c.name.slice(0, 80), description: c.description ?? '', chapter: c.chapter || null, ord: ++ord, source: 'ai' } });
-        ids.set(key(c.name), id);
-      }
-      for (const code of new Set(c.chunks)) await tx.conceptChunk.upsert({ where: { conceptId_chunkId: { conceptId: id, chunkId: byCode.get(code)! } }, update: {}, create: { conceptId: id, chunkId: byCode.get(code)! } });
-    }
+  let ord = existing.reduce((n, c) => Math.max(n, c.ord), 0);
+  const fresh: Array<{ id: string; courseId: string; materialId: string; name: string; description: string; chapter: string | null; ord: number; source: string }> = [];
+  for (const c of out) if (!ids.has(key(c.name))) {
+    const id = shortId('k');
+    ids.set(key(c.name), id);
+    fresh.push({ id, courseId: m.courseId, materialId, name: c.name.slice(0, 80), description: c.description ?? '', chapter: c.chapter || null, ord: ++ord, source: 'ai' });
+  }
+  const [oldLinks, oldEdges] = await Promise.all([
+    prisma.conceptChunk.findMany({ where: { concept: { courseId: m.courseId } } }),
+    prisma.conceptPrereq.findMany({ where: { concept: { courseId: m.courseId } } }),
+  ]);
+  const links = new Map<string, { conceptId: string; chunkId: string }>();
+  const edges = new Map<string, { conceptId: string; prereqId: string }>();
+  const order = new Map([...ids.values()].map((id, i) => [id, i]));
+  for (const c of out) {
+    const cid = ids.get(key(c.name))!;
+    for (const code of c.chunks) links.set(`${cid}|${byCode.get(code)!}`, { conceptId: cid, chunkId: byCode.get(code)! });
     // Chỉ cạnh trỏ về khái niệm đứng trước → luôn không có chu trình
-    const order = new Map([...ids.values()].map((id, i) => [id, i]));
-    for (const c of out) {
-      const cid = ids.get(key(c.name))!;
-      for (const p of c.prereqs ?? []) {
-        const pid = ids.get(key(String(p)));
-        if (pid && pid !== cid && order.get(pid)! < order.get(cid)!) await tx.conceptPrereq.upsert({ where: { conceptId_prereqId: { conceptId: cid, prereqId: pid } }, update: {}, create: { conceptId: cid, prereqId: pid } });
-      }
+    for (const p of c.prereqs ?? []) {
+      const pid = ids.get(key(String(p)));
+      if (pid && pid !== cid && order.get(pid)! < order.get(cid)!) edges.set(`${cid}|${pid}`, { conceptId: cid, prereqId: pid });
     }
-  });
+  }
+  for (const l of oldLinks) links.delete(`${l.conceptId}|${l.chunkId}`);
+  for (const e of oldEdges) edges.delete(`${e.conceptId}|${e.prereqId}`);
+  // Môn đã có bản đồ: sinh viên có thể đã tự nối lại cạnh → không thêm cạnh giữa hai khái niệm cũ
+  const known = new Set(existing.map((c) => c.id));
+  const newEdges = [...edges.values()].filter((e) => !(known.has(e.conceptId) && known.has(e.prereqId)));
+  await prisma.$transaction([
+    prisma.concept.createMany({ data: fresh }),
+    prisma.conceptChunk.createMany({ data: [...links.values()] }),
+    prisma.conceptPrereq.createMany({ data: newEdges }),
+  ]);
   return out.length;
 }

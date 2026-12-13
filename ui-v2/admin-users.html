@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Người dùng — Sen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@1,9..144,500;1,9..144,600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="app.css" />
+<style>
+/* ---- riêng Quản trị: người dùng ---- */
+  .log{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;min-width:820px}
+  .log th{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:8px 12px 10px;font-weight:700;white-space:nowrap;border-bottom:1px solid var(--line-2)}
+  .log td{padding:11px 12px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+  .log tr:hover td{background:var(--cream)}
+  .log td.n,.log th.n{text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums}
+  .log small{display:block;color:var(--muted);font-size:12px}
+  .log .acts{display:flex;gap:6px;justify-content:flex-end}
+  .tbl-wrap{overflow-x:auto}
+  .find{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 10px}
+  .find .in{max-width:320px}
+  .code{font-family:var(--num);font-weight:700;font-size:22px;letter-spacing:.04em;background:var(--cream);border-radius:12px;padding:12px 16px;text-align:center;user-select:all}
+  /* REVIEW-35 (c): ≤1024px (sidebar thu lại/tablet) bảng 9 cột min-width:820 tràn ngang,
+     cột Trạng thái + nút thao tác bị đẩy khuất sau thanh cuộn. Ẩn 4 cột đếm phụ
+     (Môn/Tài liệu/Bài học/Lượt AI) để Tên · Mã · Vào lần cuối · Trạng thái · nút lọt gọn. */
+  @media (max-width:1024px){
+    .log{min-width:0}
+    .log :is(th,td):nth-child(3),.log :is(th,td):nth-child(4),
+    .log :is(th,td):nth-child(5),.log :is(th,td):nth-child(6){display:none}
+  }
+</style>
+</head>
+<body data-page="users" data-role="admin" data-title="Người dùng">
+<div class="app no-rail">
+  <aside class="sb" id="sb"></aside>
+  <main class="main" id="main">
+    <header class="tb" id="tb"></header>
+    <div class="content">
+<div class="ph">
+        <div><p class="sub">Khóa tài khoản, cấp lại mật khẩu cho sinh viên quên, và đưa dữ liệu mẫu về ban đầu trước buổi trình bày.</p></div>
+        <div class="ph-actions"><button class="btn btn-dark btn-sm" type="button" id="btnReset"><svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg>Đặt lại dữ liệu mẫu</button></div>
+      </div>
+      <div class="strip" data-reveal>
+        <div class="stile is-ink"><span class="lbl">Sinh viên</span><span class="val"><span id="nAll" data-nocount>–</span></span><span class="sub" id="nAllSub"></span></div>
+        <div class="stile" style="background:var(--tint-mint)"><span class="lbl">Vào trong 7 ngày</span><span class="val"><span id="nAct" data-nocount>–</span></span><span class="sub">tính theo lần đăng nhập cuối</span></div>
+        <div class="stile" style="background:var(--tint-peach)"><span class="lbl">Đang bị khóa</span><span class="val"><span id="nLock" data-nocount>–</span></span></div>
+      </div>
+      <div class="find"><input class="in" id="q" type="search" placeholder="Tìm theo tên, email, mã sinh viên" aria-label="Tìm người dùng" /><span class="tag tag--soft" id="cnt"></span></div>
+      <div class="tbl-wrap"><table class="log"><thead><tr><th>Sinh viên</th><th>Mã · ngành</th><th class="n">Môn</th><th class="n">Tài liệu</th><th class="n">Bài học</th><th class="n">Lượt AI</th><th>Vào lần cuối</th><th>Trạng thái</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+    </div>
+  </main>
+
+</div>
+<dialog class="dlg" id="dlgAsk"><form method="dialog" class="dlg-in"><h2 id="askT"></h2><p id="askP"></p><div class="dlg-acts"><button class="btn btn-ghost btn-sm" value="cancel">Không</button><button class="btn btn-dark btn-sm" value="ok" id="askOk">Đồng ý</button></div></form></dialog>
+<dialog class="dlg" id="dlgPw"><form method="dialog" class="dlg-in"><h2>Mật khẩu tạm</h2><p id="pwMsg"></p><p class="code" id="pwCode" style="margin-top:14px"></p><div class="dlg-acts"><button class="btn btn-dark btn-sm" value="ok">Đã ghi lại</button></div></form></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.0/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.0/ScrollTrigger.min.js"></script>
+<script src="api.js"></script>
+<script src="icons.js"></script>
+<script src="shell.js"></script>
+<script src="motion.js"></script>
+<script src="motion-assets.js"></script>
+<script>
+/* Quản trị người dùng: GET/PATCH /api/admin/users, cấp mật khẩu tạm, đặt lại dữ liệu mẫu. */
+(function () {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const A = SEN_API, esc = A.esc, rm = SEN.rm, oops = e => SEN.toast(e.message, 'triangle-alert');
+  let users = [];
+  const dmy = d => d ? d.split('-').reverse().join('/') : 'chưa vào';
+  const ask = (t, p, ok = 'Đồng ý') => new Promise(res => { $('#askT').textContent = t; $('#askP').textContent = p; $('#askOk').textContent = ok; const d = $('#dlgAsk'); d.returnValue = ''; d.addEventListener('close', () => res(d.returnValue === 'ok'), { once: true }); d.showModal(); });
+  function draw() {
+    const q = $('#q').value.trim().toLowerCase(), st = users.filter(u => u.role === 'student');
+    const rows = st.filter(u => !q || [u.fullName, u.email, u.studentCode].some(x => (x || '').toLowerCase().includes(q)));
+    $('#cnt').textContent = rows.length + ' / ' + st.length;
+    $('#rows').innerHTML = rows.map(u => `<tr><td><b>${esc(u.fullName)}</b>${u.demo ? ' <span class="tag tag--soft">mẫu</span>' : ''}<small>${esc(u.email)}</small></td><td>${esc(u.studentCode || '')}<small>${esc(u.major || '')}</small></td><td class="n">${u.counts ? u.counts.enrollments : 0}</td><td class="n">${u.counts ? u.counts.materials : 0}</td><td class="n">${u.counts ? u.counts.lessons : 0}</td><td class="n">${u.counts ? u.counts.aiCalls : 0}</td><td>${dmy(u.lastLogin)}<small>tham gia ${dmy(u.joined)}</small></td><td><span class="tag ${u.status === 'active' ? 'tag--green' : ''}" ${u.status === 'active' ? '' : 'style="background:var(--danger-tint)"'}>${u.status === 'active' ? 'Hoạt động' : 'Đã khóa'}</span></td><td><div class="acts">${u.demo ? '' : `<button class="btn btn-ghost btn-xs" type="button" data-pw="${esc(u.id)}">Cấp mật khẩu</button>`}<button class="btn btn-ghost btn-xs" type="button" data-st="${esc(u.id)}">${u.status === 'active' ? 'Khóa' : 'Mở khóa'}</button></div></td></tr>`).join('') || '<tr><td colspan="9" class="empty">Không có ai khớp.</td></tr>';
+    const week = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    $('#nAll').textContent = st.length; $('#nAllSub').textContent = st.filter(u => u.demo).length + ' tài khoản mẫu';
+    $('#nAct').textContent = st.filter(u => u.lastLogin && u.lastLogin >= week).length; $('#nLock').textContent = st.filter(u => u.status !== 'active').length;
+  }
+  const load = async () => { try { users = (await A.api('/api/admin/users')).users; draw(); } catch (e) { oops(e); } };
+  $('#q').addEventListener('input', draw);
+  $('#rows').addEventListener('click', async e => {
+    const s = e.target.closest('[data-st]'), p = e.target.closest('[data-pw]');
+    const u = users.find(x => x.id === (s || p || { dataset: {} }).dataset[s ? 'st' : 'pw']); if (!u) return;
+    try {
+      if (s) { const lock = u.status === 'active'; if (lock && !await ask('Khóa ' + u.fullName + '?', 'Người này bị đăng xuất ngay và không vào lại được cho tới khi bạn mở khóa.', 'Khóa')) return; const r = await A.api('/api/admin/users/' + encodeURIComponent(u.id), { method: 'PATCH', body: { status: lock ? 'locked' : 'active' } }); SEN.toast(r.message, 'check'); load(); }
+      else if (await ask('Cấp mật khẩu tạm cho ' + u.fullName + '?', 'Mật khẩu cũ mất hiệu lực và người này bị đăng xuất khỏi mọi thiết bị.', 'Cấp mật khẩu')) { const r = await A.api('/api/admin/users/' + encodeURIComponent(u.id) + '/reset-password', { method: 'POST' }); $('#pwMsg').textContent = r.message; $('#pwCode').textContent = r.tempPassword; $('#dlgPw').showModal(); }
+    } catch (err) { oops(err); }
+  });
+  $('#btnReset').addEventListener('click', async () => {
+    if (!await ask('Đặt lại An và Bình?', 'Mọi bài học, tài liệu và điểm của hai tài khoản mẫu bị xóa, trở về lúc An chưa làm chẩn đoán. Tài khoản thật không bị đụng tới.', 'Đặt lại')) return;
+    const b = $('#btnReset'); b.disabled = true;
+    try { SEN.toast((await A.api('/api/admin/reset-demo', { method: 'POST' })).message, 'check'); load(); } catch (e) { oops(e); }
+    b.disabled = false;
+  });
+  load();
+})();
+</script>
+</body>
+</html>

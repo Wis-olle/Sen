@@ -21,6 +21,16 @@
   /* REVIEW-32 P1: ít môn (Bình 1 môn) → 2 thẻ bị ẩn nhưng lưới vẫn cứng 3 cột, thẻ đơn 249px lọt thỏm giữa 520px trắng.
      Chỉ đổi khi có thẻ ẩn nên bố cục 3 môn (đã duyệt 31 vòng) không suy suyển. */
   @media (min-width:901px){#courseGrid:has(.tcard[hidden]){grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
+  /* REVIEW-35 (b): đúng 1 môn (2 thẻ ẩn) → auto-fit kéo thẻ đơn hết hàng 760px, bìa hổ phách trống huơ.
+     Dựng lại thẻ đơn thành băng ngang: bìa bên trái, chữ bên phải — lấp hàng có nghĩa thay vì ô trống. */
+  @media (min-width:901px){
+    #courseGrid:has(.tcard[hidden] ~ .tcard[hidden]){grid-template-columns:1fr}
+    #courseGrid:has(.tcard[hidden] ~ .tcard[hidden]) .tcard{display:grid;grid-template-columns:230px 1fr;column-gap:24px;grid-template-rows:auto auto auto;align-content:center;min-height:168px;padding:20px 22px}
+    #courseGrid:has(.tcard[hidden] ~ .tcard[hidden]) .tcard .art{grid-column:1;grid-row:1/4;height:auto;min-height:150px;margin:0}
+    #courseGrid:has(.tcard[hidden] ~ .tcard[hidden]) .tcard h3{grid-column:2;align-self:end;font-size:19.5px}
+    #courseGrid:has(.tcard[hidden] ~ .tcard[hidden]) .tcard small{grid-column:2}
+    #courseGrid:has(.tcard[hidden] ~ .tcard[hidden]) .tcard .foot{grid-column:2;margin-top:14px}
+  }
   /* REVIEW-32 P1 #6: hai khối chỉ đúng khi đã chẩn đoán → hidden sẵn, JS bật khi /api/courses xác nhận (trước đây vẽ ra rồi xoá ở t≈98ms, sụp 470px).
      .alert/.sec-h có display:flex, table có display:table nên riêng thuộc tính hidden không ẩn nổi. */
   #planBand[hidden],#weakHead[hidden],#weakTbl[hidden]{display:none}
@@ -73,10 +83,10 @@
   </main>
 
   <aside class="rail" aria-label="Hồ sơ và tiến độ">
-    <h2>Hồ sơ<button class="ibtn" type="button" aria-label="Sửa hồ sơ" data-soon><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg></button></h2>
-    <div class="prof" data-reveal><span class="av"><img src="assets/doodles/sitting-reading-blue.svg" alt="" width="800" height="600" /></span><small>CNTT · K64 · mục tiêu: qua môn</small></div>
+    <h2>Hồ sơ<a class="ibtn" href="app-term.html#ho-so" aria-label="Sửa hồ sơ"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg></a></h2>
+    <div class="prof" data-reveal><span class="av"><img alt="" width="84" height="84" hidden /></span><small>CNTT · K64 · mục tiêu: qua môn</small></div>
     <div data-reveal>
-      <div class="cal-h"><span id="calTitle"></span><span><button class="ibtn" type="button" aria-label="Tháng trước" data-soon><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button><button class="ibtn" type="button" aria-label="Tháng sau" data-soon><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button></span></div>
+      <div class="cal-h"><span id="calTitle"></span><span><button class="ibtn" type="button" aria-label="Tháng trước" data-mon="-1"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button><button class="ibtn" type="button" aria-label="Tháng sau" data-mon="1"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button></span></div>
       <div class="cal" role="img" id="cal" aria-label="Lịch tháng"></div>
     </div>
   </aside>
@@ -104,6 +114,8 @@
     const s = m && (m.student || m); if (!s || !s.fullName) return;
     const pill = $('#secCourses .pill');
     if (pill && pill.firstChild) pill.firstChild.textContent = s.fullName.trim().split(/\s+/).pop();
+    const av = $('.prof .av img');
+    if (av && s.avatar) { av.src = SEN_API.avatarUrl(s.avatar); av.hidden = false; av.parentElement.classList.add('avbg-' + SEN_API.avatarBg(s.avatar, s.avatarBg)); }
     const prof = $('.prof small');
     if (prof) prof.textContent = [s.major, s.cohort, s.goal && 'mục tiêu: ' + s.goal].filter(Boolean).join(' · ');
   });
@@ -111,13 +123,15 @@
   const grid = $('#courseGrid'), cards = $$('.tcard', grid);
   SEN_API.api('/api/courses').then(({ courses = [] }) => {
     const h2 = $('#secCourses'); if (h2 && h2.firstChild) h2.firstChild.textContent = 'Môn học của ';
+    // quá 3 môn: nhân thêm thẻ theo thứ tự màu sẵn có
+    for (let i = cards.length; i < courses.length; i++) { const k = cards[i % 3].cloneNode(true); k.removeAttribute('style'); k.removeAttribute('data-reveal'); grid.appendChild(k); cards.push(k); }
     cards.forEach((card, i) => {
       const c = courses[i];
       if (!c) return hide(card);
       card.href = c.next && c.next.href || 'app-library.html';
       card.dataset.course = c.id;
       $('h3', card).textContent = c.name;
-      $(':scope > small', card).textContent = [c.code, c.lecturer, c.examDate && 'thi ' + dmy(c.examDate)].filter(Boolean).join(' · ');
+      $(':scope > small', card).textContent = [c.code, c.lecturer, c.examDate && (c.daysToExam == null ? 'đã thi ' : 'thi ') + dmy(c.examDate)].filter(Boolean).join(' · ');
       // statusKind 'running' = việc nền đang chạy → vòng xoay, không để pill tĩnh kể chuyện đang chạy (REVIEW-32 P2 #22)
       $('.foot', card).innerHTML = `<span class="pillmini">${c.statusKind === 'running' ? '<span class="spin" aria-hidden="true"></span>' : ''}${SEN_API.esc(c.statusLabel || '')}</span><span class="go">${ARROW}</span>`;
       const art = $('.art', card), cur = $('[src]', art), big = $('.big', art);
@@ -126,9 +140,10 @@
       if (cur && c.art && cur.getAttribute('src') !== c.art) { const im = new Image(); im.src = c.art; im.alt = ''; im.className = 'spot'; cur.replaceWith(im); }
     });
     if (!courses.length) {
-      const c0 = cards[0]; c0.hidden = false; c0.style.display = ''; c0.href = 'app-library.html';
-      $('h3', c0).textContent = 'Chưa có môn — tải tài liệu để bắt đầu';
-      $('small', c0).textContent = 'Tải giáo trình lên, hệ thống dựng bản đồ khái niệm.';
+      const c0 = cards[0]; c0.hidden = false; c0.style.display = ''; c0.href = 'app-term.html?add=1';
+      $('h3', c0).textContent = 'Thêm môn học đầu tiên';
+      $('small', c0).textContent = 'Rồi tải giáo trình lên, hệ thống dựng bản đồ và soạn bài cho bạn.';
+      $('.art', c0).innerHTML = '<img class="spot" src="assets/spot/writing.svg" alt="" />';
       $('.foot', c0).innerHTML = `<span class="go">${ARROW}</span>`;
     }
     // băng kế hoạch: hidden sẵn trong HTML, chỉ bật khi có môn đã chẩn đoán, chữ lấy từ kế hoạch thật (REVIEW-32 P1 #6)
@@ -153,8 +168,11 @@
   SEN.me.then(m => { if (m && m.term) $('#today').textContent += ' · Học kỳ ' + m.term; });
 
   /* lịch tháng hiện tại: t = hôm nay, p = ngày có buổi học, x = ngày thi; ô mờ = tháng bên cạnh */
+  let calOff = 0, calArgs = [[], null];
+  document.addEventListener('click', e => { const b = e.target.closest('[data-mon]'); if (b) { calOff += +b.dataset.mon; cal(...calArgs); } });
   function cal(studyDates, examDate) {
-    const y = now.getFullYear(), mo = now.getMonth(), first = new Date(y, mo, 1), lead = (first.getDay() + 6) % 7;
+    calArgs = [studyDates, examDate];
+    const base = new Date(now.getFullYear(), now.getMonth() + calOff, 1), y = base.getFullYear(), mo = base.getMonth(), first = new Date(y, mo, 1), lead = (first.getDay() + 6) % 7;
     const start = new Date(y, mo, 1 - lead), study = new Set(studyDates);
     let cells = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(h => `<span class="h">${h}</span>`).join('');
     const weeks = Math.ceil((lead + new Date(y, mo + 1, 0).getDate()) / 7);
@@ -166,7 +184,7 @@
     $('#cal').innerHTML = cells;
     $('#calTitle').textContent = `Tháng ${mo + 1}, ${y}`;
     const mine = [...study].filter(k => k.startsWith(`${y}-${p2(mo + 1)}`)).map(k => +k.slice(8));
-    $('#cal').setAttribute('aria-label', `Lịch tháng ${mo + 1}: hôm nay ${now.getDate()}${mine.length ? ', các ngày có buổi học ' + mine.join(', ') : ''}${examDate && examDate.startsWith(`${y}-${p2(mo + 1)}`) ? ', ngày thi ' + +examDate.slice(8) : ''}`);
+    $('#cal').setAttribute('aria-label', `Lịch tháng ${mo + 1}${calOff ? '' : ': hôm nay ' + now.getDate()}${mine.length ? ', các ngày có buổi học ' + mine.join(', ') : ''}${examDate && examDate.startsWith(`${y}-${p2(mo + 1)}`) ? ', ngày thi ' + +examDate.slice(8) : ''}`);
   }
 
   const TILES = [['p', 'nodes.svg'], ['a', 'arrow-wave.svg'], ['s', 'check-box.svg'], ['m', 'book.svg'], ['p', 'network.svg']];

@@ -1,22 +1,26 @@
 // Bài học cá nhân hóa: tạo/lấy (idempotent), dựng payload 8 phần, chấm câu kiểm tra, đánh giá (hợp đồng §3.9–§3.13).
 import { prisma } from '../db.ts';
 import { CONFIG } from '../domain/config.ts';
-import { applyAttempt, effectiveScore, isWeak, masteryView } from '../domain/mastery.ts';
+import { effectiveScore, isWeak, masteryView } from '../domain/mastery.ts';
 import type { Block, LessonDoc, Section } from '../domain/grounding.ts';
 import { fail, fmtDM, isoDate, shortId } from '../http.ts';
 import { generateLesson } from '../ai/lesson.ts';
-import { startJob } from './jobs.ts';
+import { gradeItems } from './grading.ts';
+import { reapStaleJobs, startJob } from './jobs.ts';
 import { latestPlan, recomputePlan } from './diagnostic.ts';
 
 type StudentRow = { id: string; sessionMinutes: number; freeSlots: unknown };
 const lessonHref = (id: string) => `app-lesson.html?lesson=${id}`;
 
-/** POST /api/lessons — 200 khi đã có bài, 202 khi phải sinh. */
-export async function startLesson(student: StudentRow, courseId: string, conceptId: string) {
+/** POST /api/lessons — 200 khi đã có bài, 202 khi phải sinh. fresh: soạn bài MỚI cho khái niệm đã học (chỉ khi đã làm kiểm tra hoặc đã chê bài cũ). */
+export async function startLesson(student: StudentRow, courseId: string, conceptId: string, fresh = false) {
+  await reapStaleJobs();
   const concept = await prisma.concept.findFirst({ where: { id: conceptId, courseId }, include: { course: { include: { enrollments: { where: { studentId: student.id } } } } } });
   if (!concept || !concept.course.enrollments.length) throw fail(404, 'NOT_FOUND', 'Không tìm thấy khái niệm trong môn của bạn');
   const existing = await prisma.lesson.findFirst({ where: { studentId: student.id, conceptId }, orderBy: { createdAt: 'desc' } });
-  if (existing?.status === 'ready') return { status: 200 as const, body: { status: 'ready', lessonId: existing.id, href: lessonHref(existing.id) } };
+  const mayRenew = fresh && existing?.status === 'ready' && (existing.rating === 'tooHard' || existing.rating === 'tooEasy' || existing.rating === 'wrong'
+    || (await prisma.attempt.count({ where: { studentId: student.id, quizItem: { lessonId: existing.id } } })) > 0);
+  if (existing?.status === 'ready' && !mayRenew) return { status: 200 as const, body: { status: 'ready', lessonId: existing.id, href: lessonHref(existing.id) } };
   if (existing?.status === 'pending' && existing.jobId) return { status: 202 as const, body: { status: 'queued', jobId: existing.jobId, pollMs: 2000, estimateSeconds: 18, href: lessonHref(existing.id) } };
 
   const lesson = await prisma.lesson.create({ data: { id: shortId('les'), studentId: student.id, conceptId, status: 'pending' } });
@@ -53,7 +57,7 @@ export async function lessonView(student: StudentRow & { fullName: string }, les
   const content = lesson.content as LessonDoc & { grounding?: { ok: boolean; citationCount: number } };
   const conceptIds = [lesson.conceptId, ...lesson.concept.prereqs.map((p) => p.prereqId)];
   const [chunks, memories, masteries, plan] = await Promise.all([
-    prisma.chunk.findMany({ where: { material: { studentId: student.id, courseId: lesson.concept.courseId } }, include: { material: true, concepts: { include: { concept: true } } } }),
+    prisma.chunk.findMany({ where: { code: { in: (lesson.citations as string[] | null) ?? [] }, material: { studentId: student.id, courseId: lesson.concept.courseId } }, include: { material: true, concepts: { include: { concept: true } } } }),
     prisma.memory.findMany({ where: { studentId: student.id, active: true, conceptId: { in: conceptIds } }, orderBy: { createdAt: 'asc' } }),
     prisma.mastery.findMany({ where: { studentId: student.id, conceptId: { in: conceptIds } } }),
     latestPlan(student.id, lesson.concept.courseId),
@@ -81,6 +85,7 @@ export async function lessonView(student: StudentRow & { fullName: string }, les
   const usedCodes = [...new Set([...content.sections.flatMap((s) => s.blocks.map((b) => ('cite' in b ? b.cite : undefined))), ...lesson.items.map((q) => (q.sources as string[] | null)?.[0])].filter(Boolean) as string[])];
   const sources = usedCodes.map((code) => { const c = chunkByCode.get(code); return c ? { ...cite(code), title: c.title ?? '' } : { code, page: null, title: '', doc: '', snippet: '' }; });
   const material = chunks[0]?.material;
+  const tried = await prisma.attempt.findMany({ where: { studentId: student.id, quizItem: { lessonId: lesson.id } }, orderBy: { at: 'desc' }, take: lesson.items.length });
   const chapters = [...new Set(chunks.flatMap((c) => c.concepts.map((k) => k.concept.chapter?.match(/\d+/)?.[0])).filter(Boolean))].map(Number);
   const items = plan?.items ?? [];
   const idx = items.findIndex((i) => i.conceptId === lesson.conceptId && i.status !== 'done');
@@ -94,6 +99,7 @@ export async function lessonView(student: StudentRow & { fullName: string }, les
     mastery: masteryView(scoreOf(lesson.conceptId)),
     grounding: content.grounding ?? { ok: true, citationCount: usedCodes.length },
     promptVersion: lesson.promptVersion, model: lesson.model, rating: lesson.rating,
+    answered: tried.length ? { at: tried[0].at.toISOString(), correct: tried.filter((t) => t.correct).length, total: tried.length } : null,
     sections,
     quiz: lesson.items.map((q) => ({ id: q.id, questionHtml: q.question, options: q.options, answer: Number(q.answer), explanationOk: q.explanation, explanationWrong: q.explanationWrong, cite: cite((q.sources as string[] | null)?.[0] ?? '') })),
     sources,
@@ -104,60 +110,31 @@ export async function lessonView(student: StudentRow & { fullName: string }, les
 
 export type LessonAnswer = { quizItemId: string; optionIndex: number | null; seconds?: number };
 
-/** POST /api/lessons/:id/answers — chấm, cập nhật Mastery từng câu, Memory, kế hoạch phiên bản mới. */
-export async function answerLesson(student: StudentRow, lessonId: string, answers: LessonAnswer[], now = new Date()) {
-  const lesson = await prisma.lesson.findUnique({ where: { id: lessonId }, include: { concept: true, items: { orderBy: { ord: 'asc' } } } });
+/** POST /api/lessons/:id/answers — chấm (làm lại được, tính nửa công), đánh dấu buổi đã học, kế hoạch phiên bản mới. */
+export async function answerLesson(student: StudentRow, lessonId: string, answers: unknown, now = new Date()) {
+  const lesson = await prisma.lesson.findUnique({ where: { id: lessonId }, include: { concept: true, items: { orderBy: { ord: 'asc' }, include: { concept: true } } } });
   if (!lesson || lesson.studentId !== student.id) throw fail(404, 'NOT_FOUND', 'Không tìm thấy bài học');
-  if (!Array.isArray(answers) || !answers.length) throw fail(400, 'VALIDATION_ERROR', 'Thiếu mảng answers');
-  const byId = new Map(lesson.items.map((q) => [q.id, q]));
-  for (const a of answers) if (!byId.has(a?.quizItemId)) throw fail(400, 'VALIDATION_ERROR', `Câu ${a?.quizItemId ?? '?'} không thuộc bài này`);
-  const done = await prisma.attempt.count({ where: { studentId: student.id, quizItemId: { in: lesson.items.map((q) => q.id) } } });
-  if (done >= lesson.items.length) throw fail(409, 'ALREADY_SUBMITTED', 'Bạn đã trả lời bài này rồi');
+  if (lesson.status !== 'ready') throw fail(409, 'COURSE_NOT_READY', 'Bài chưa sẵn sàng');
+  const g = await gradeItems(student.id, lesson.items, answers, 'bài', now);
+  const c = g.concepts[0];
 
-  const graded = answers.map((a) => { const q = byId.get(a.quizItemId)!; return { q, a, correct: a.optionIndex !== null && a.optionIndex !== undefined && String(a.optionIndex) === q.answer }; });
-  const before = await prisma.mastery.findUnique({ where: { studentId_conceptId: { studentId: student.id, conceptId: lesson.conceptId } } });
-  const from = before ? effectiveScore(before, now) : 0;
-  let state = { score: before?.score ?? 0, stability: before?.stability ?? CONFIG.init.stability, lastReviewedAt: before?.lastReviewedAt ?? null, streakWrong: before?.streakWrong ?? 0, streakCorrect: before?.streakCorrect ?? 0 };
-  for (const g of graded) state = applyAttempt(state, g.correct, g.q.difficulty, now);
+  // buổi của khái niệm này trong kế hoạch → đã học hôm nay
+  const today = new Date(now); today.setHours(0, 0, 0, 0);
+  const mine = ((await latestPlan(student.id, lesson.concept.courseId))?.items ?? []).filter((i) => i.conceptId === lesson.conceptId);
+  const item = mine.some((i) => i.status === 'done' && i.date >= today) ? undefined : mine.find((i) => i.status !== 'done'); // làm lại trong ngày không tính thêm buổi
+  if (item) await prisma.planItem.update({ where: { id: item.id }, data: { status: 'done', date: today, lessonId } });
 
-  const memoriesChanged: Array<{ id: string; kind: string; conceptId: string | null; action: string; text: string }> = [];
-  await prisma.$transaction(async (tx) => {
-    await tx.attempt.createMany({ data: graded.map((g) => ({ id: shortId('at'), quizItemId: g.q.id, studentId: student.id, answer: String(g.a.optionIndex ?? ''), correct: g.correct, seconds: g.a.seconds ?? null, at: now })) });
-    await tx.mastery.upsert({
-      where: { studentId_conceptId: { studentId: student.id, conceptId: lesson.conceptId } },
-      update: { ...state, correct: { increment: graded.filter((g) => g.correct).length }, wrong: { increment: graded.filter((g) => !g.correct).length } },
-      create: { studentId: student.id, conceptId: lesson.conceptId, ...state, correct: graded.filter((g) => g.correct).length, wrong: graded.filter((g) => !g.correct).length },
-    });
-    for (const g of graded) {
-      if (g.correct || !g.q.misconception) continue;
-      const exists = await tx.memory.findFirst({ where: { studentId: student.id, kind: 'misconception', text: g.q.misconception, active: true } });
-      if (exists) memoriesChanged.push({ id: exists.id, kind: exists.kind, conceptId: exists.conceptId, action: 'kept', text: exists.text });
-      else {
-        const m = await tx.memory.create({ data: { id: shortId('mem'), studentId: student.id, conceptId: lesson.conceptId, kind: 'misconception', text: g.q.misconception, evidence: `sai câu ${g.q.ord} bài ${lesson.concept.name} (${fmtDM(now)})`, createdAt: now } });
-        memoriesChanged.push({ id: m.id, kind: m.kind, conceptId: m.conceptId, action: 'created', text: m.text });
-      }
-    }
-    if (state.streakCorrect >= CONFIG.update.deactivateAfterCorrect) {
-      const olds = await tx.memory.findMany({ where: { studentId: student.id, conceptId: lesson.conceptId, kind: 'misconception', active: true } });
-      for (const m of olds) {
-        await tx.memory.update({ where: { id: m.id }, data: { active: false } });
-        memoriesChanged.push({ id: m.id, kind: m.kind, conceptId: m.conceptId, action: 'deactivated', text: m.text });
-      }
-    }
-  });
-
-  const to = state.score;
-  const still = isWeak(to);
+  const still = isWeak(c.to);
   // Mệnh đề, không dấu hai chấm riêng, tên khái niệm một lần — UI ghép thành "kế hoạch tính lại thành v3: <reason>" (REVIEW-32 #18)
-  const reason = `sau bài ${lesson.concept.name} điểm ${to >= from ? 'lên' : 'xuống'} ${Math.round(to)}/100, ${still ? `vẫn dưới ngưỡng ${CONFIG.weakThreshold} nên giữ phiên ôn` : `đã đạt ngưỡng ${CONFIG.weakThreshold} nên bỏ phiên ôn`}`;
+  const reason = `sau bài ${lesson.concept.name} điểm ${c.to >= c.from ? 'lên' : 'xuống'} ${Math.round(c.to)}/100, ${still ? `vẫn dưới ngưỡng ${CONFIG.weakThreshold} nên giữ phiên ôn` : `đã đạt ngưỡng ${CONFIG.weakThreshold} nên bỏ phiên ôn`}`;
   const { plan } = await recomputePlan(student, lesson.concept.courseId, reason, now);
-  const view = masteryView(to);
+  const next = plan.items.find((i) => i.status !== 'done');
   return {
-    lessonId: lesson.id, correct: graded.filter((g) => g.correct).length, total: lesson.items.length,
-    perItem: graded.map((g) => ({ quizItemId: g.q.id, correct: g.correct })),
-    mastery: { conceptId: lesson.conceptId, conceptName: lesson.concept.name, from: Math.round(from), to: view.score, level: view.level, levelLabel: view.levelLabel, belowThreshold: still },
-    memoriesChanged,
+    lessonId: lesson.id, correct: g.correct, total: g.total, perItem: g.perItem,
+    mastery: { conceptId: c.conceptId, conceptName: c.conceptName, from: c.from, to: c.score, level: c.level, levelLabel: c.levelLabel, belowThreshold: still },
+    memoriesChanged: g.memoriesChanged,
     plan: { id: plan.id, version: plan.version, recomputed: true, reason, summary: still ? `Bạn vẫn dưới ngưỡng ${CONFIG.weakThreshold} nên phiên ôn ${lesson.concept.name} được giữ lại.` : `Bạn đã qua ngưỡng ${CONFIG.weakThreshold}, phiên ôn ${lesson.concept.name} được bỏ khỏi kế hoạch.` },
+    next: next ? { conceptId: next.conceptId, conceptName: next.concept.name, href: `app-lesson.html?course=${lesson.concept.courseId}&concept=${next.conceptId}` } : null,
     toast: `Kế hoạch đã tính lại — phiên bản ${plan.version}`,
   };
 }
@@ -173,6 +150,6 @@ export async function rateLesson(student: StudentRow, lessonId: string, rating: 
   if (!(rating in RATING_MSG)) throw fail(400, 'VALIDATION_ERROR', 'rating phải là easy | tooEasy | tooHard | wrong');
   const lesson = await prisma.lesson.findUnique({ where: { id: lessonId } });
   if (!lesson || lesson.studentId !== student.id) throw fail(404, 'NOT_FOUND', 'Không tìm thấy bài học');
-  await prisma.lesson.update({ where: { id: lessonId }, data: { rating } });
+  await prisma.lesson.update({ where: { id: lessonId }, data: { rating, ...(rating === 'wrong' ? { flag: 'open' } : {}) } });
   return { ok: true, message: RATING_MSG[rating] };
 }

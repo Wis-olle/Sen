@@ -13,7 +13,7 @@ process.env.SEED_PASSWORD = 'demo1234';
 process.env.GEMINI_API_KEY = ''; // không gọi AI thật trong test → nhánh "chưa có khóa" phải trả lỗi sạch
 execSync('npx prisma db push', { env: process.env, stdio: 'ignore' });
 
-const { app } = await import('./index.ts');
+const { app } = await import('./app.ts');
 const { seed } = await import('../prisma/seed.ts');
 const { prisma } = await import('./db.ts');
 
@@ -118,13 +118,14 @@ test('luồng An: 4 bước đi thông, mọi số liệu đến từ CSDL và t
   assert.match(rate.body.message, /dễ hiểu/);
 });
 
+/* ---- Bình: môn c-lang-b, khái niệm tiền tố b_ ---- */
 test('luồng Bình: đã nộp từ trước, hồ sơ đối lập, bài không có phần lỗi từng mắc', async () => {
   const cookie = await login('binh@sv.utt.edu.vn');
   const courses = await call('/api/courses', { cookie });
   assert.equal(courses.body.courses.length, 1);
   assert.equal(courses.body.courses[0].status, 'studying');
 
-  const dg = await call('/api/courses/c-lang/diagnostic', { cookie });
+  const dg = await call('/api/courses/c-lang-b/diagnostic', { cookie });
   assert.equal(dg.body.status, 'submitted');
   assert.equal(dg.body.result.correct, 8);
   const strong = dg.body.result.mastery.filter((m: { score: number }) => m.score >= 60);
@@ -142,7 +143,7 @@ test('luồng Bình: đã nộp từ trước, hồ sơ đối lập, bài khôn
 
 test('sinh bài mới khi chưa có AI → job kết thúc bằng lỗi sạch, không treo', async () => {
   const cookie = await login('binh@sv.utt.edu.vn');
-  const start = await call('/api/lessons', { cookie, body: { courseId: 'c-lang', conceptId: 'c8' } });
+  const start = await call('/api/lessons', { cookie, body: { courseId: 'c-lang-b', conceptId: 'b_c8' } });
   assert.equal(start.status, 202);
   assert.match(start.body.jobId, /^job_/);
   const waitJob = async (id: string) => {
@@ -158,7 +159,7 @@ test('sinh bài mới khi chưa có AI → job kết thúc bằng lỗi sạch, 
   assert.equal(job.error.code, 'AI_UPSTREAM_ERROR');
   assert.doesNotMatch(job.error.message, /DeepTutor|localhost|Gemini/, 'câu cho sinh viên không mang hướng dẫn cấu hình');
   assert.match(job.error.devHint, /GEMINI_API_KEY/, 'hướng dẫn vận hành nằm ở devHint');
-  const again = await call('/api/lessons', { cookie, body: { courseId: 'c-lang', conceptId: 'c8' } });
+  const again = await call('/api/lessons', { cookie, body: { courseId: 'c-lang-b', conceptId: 'b_c8' } });
   assert.equal(again.status, 202, 'bài hỏng thì cho sinh lại');
   await waitJob(again.body.jobId); // chờ xong để không còn việc nền chạy sau khi xóa DB tạm
   const calls = await prisma.aiCall.count({ where: { ok: false } });
@@ -194,8 +195,8 @@ test('sinh bài: mã nguồn bịa → sinh lại kèm lỗi → đạt; lỗi t
       return { doc: normalizeDoc(raw as any, req), model: 'fake', inputTokens: 1, outputTokens: 1, costUsd: 0 };
     },
   };
-  await prisma.memory.create({ data: { id: 'mem_fake', studentId: 'st_binh', conceptId: 'c3', kind: 'misconception', text: 'Nhầm = là so sánh' } });
-  await prisma.lesson.create({ data: { id: 'les_fake', studentId: 'st_binh', conceptId: 'c3', status: 'pending' } });
+  await prisma.memory.create({ data: { id: 'mem_fake', studentId: 'st_binh', conceptId: 'b_c3', kind: 'misconception', text: 'Nhầm = là so sánh' } });
+  await prisma.lesson.create({ data: { id: 'les_fake', studentId: 'st_binh', conceptId: 'b_c3', status: 'pending' } });
   await generateLesson('les_fake', 'st_binh', async () => {}, fake);
   assert.equal(seen.length, 2);
   assert.match(seen[1]![0], /D99/, 'lần 2 nhận được lỗi của lần 1');
@@ -203,44 +204,44 @@ test('sinh bài: mã nguồn bịa → sinh lại kèm lỗi → đạt; lỗi t
   assert.equal(les.status, 'ready');
   const secs = (les.content as any).sections;
   assert.ok(secs.find((s: any) => s.key === 'mistakes')?.blocks.some((b: any) => b.type === 'memory'), 'có misconception → khối memory');
-  assert.match(secs.find((s: any) => s.key === 'prereq').tag, /^bạn đang \{\{c\d\}\}\/100$/);
+  assert.match(secs.find((s: any) => s.key === 'prereq').tag, /^bạn đang \{\{b_c\d\}\}\/100$/);
 });
 
 test('bản đồ, kế hoạch, trợ giảng, quản trị: số liệu đến từ CSDL', async () => {
   const cookie = await login('binh@sv.utt.edu.vn');
-  const map = await call('/api/courses/c-lang/map', { cookie });
+  const map = await call('/api/courses/c-lang-b/map', { cookie });
   assert.equal(map.status, 200);
   assert.equal(map.body.concepts.length, 8);
-  const c4 = map.body.concepts.find((c: any) => c.id === 'c4');
-  assert.deepEqual(c4.prereqs, ['c3']);
+  const c4 = map.body.concepts.find((c: any) => c.id === 'b_c4');
+  assert.deepEqual(c4.prereqs, ['b_c3']);
   assert.ok(c4.assessed && c4.sources.some((s: any) => s.code === 'D4'));
 
-  const ren = await call('/api/concepts/c7', { cookie, method: 'PATCH', body: { name: 'Xâu ký tự' } });
+  const ren = await call('/api/concepts/b_c7', { cookie, method: 'PATCH', body: { name: 'Xâu ký tự' } });
   assert.equal(ren.body.source, 'human');
-  assert.equal((await call('/api/concepts/c7', { cookie, method: 'PATCH', body: {} })).status, 400);
+  assert.equal((await call('/api/concepts/b_c7', { cookie, method: 'PATCH', body: {} })).status, 400);
 
-  const plan = await call('/api/courses/c-lang/plan', { cookie });
+  const plan = await call('/api/courses/c-lang-b/plan', { cookie });
   assert.equal(plan.status, 200);
   assert.ok(plan.body.version >= 1 && plan.body.reason);
   assert.equal(plan.body.weeks.length, 2);
   assert.ok(plan.body.items.every((i: any) => i.week >= 0 && i.week <= 1 && i.day >= 0 && i.day <= 6));
   const future = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
-  const ex = await call('/api/courses/c-lang/exam', { cookie, body: { examDate: future } });
+  const ex = await call('/api/courses/c-lang-b/exam', { cookie, body: { examDate: future } });
   assert.equal(ex.body.version, plan.body.version + 1);
-  const plan2 = await call('/api/courses/c-lang/plan', { cookie });
+  const plan2 = await call('/api/courses/c-lang-b/plan', { cookie });
   assert.match(plan2.body.reason, /^Ngày thi đổi sang/);
   assert.equal(plan2.body.examDate, future);
-  assert.equal((await call('/api/courses/c-lang/exam', { cookie, body: { examDate: '2020-01-01' } })).status, 400);
+  assert.equal((await call('/api/courses/c-lang-b/exam', { cookie, body: { examDate: '2020-01-01' } })).status, 400);
 
-  const ctx = await call('/api/courses/c-lang/tutor', { cookie });
+  const ctx = await call('/api/courses/c-lang-b/tutor', { cookie });
   assert.equal(ctx.status, 200);
   assert.ok(ctx.body.suggestions.length >= 2);
-  const mem = await prisma.memory.create({ data: { id: 'mem_t', studentId: 'st_binh', conceptId: 'c4', kind: 'misconception', text: 'x' } });
+  const mem = await prisma.memory.create({ data: { id: 'mem_t', studentId: 'st_binh', conceptId: 'b_c4', kind: 'misconception', text: 'x' } });
   assert.equal((await call(`/api/memories/${mem.id}`, { cookie, method: 'PATCH', body: { active: false } })).body.active, false);
-  assert.equal((await call('/api/courses/c-lang/tutor', { cookie, body: { message: '' } })).status, 400);
+  assert.equal((await call('/api/courses/c-lang-b/tutor', { cookie, body: { message: '' } })).status, 400);
 
-  assert.equal((await call('/api/concepts/c8', { cookie, method: 'DELETE' })).status, 200);
-  const map2 = await call('/api/courses/c-lang/map', { cookie });
+  assert.equal((await call('/api/concepts/b_c8', { cookie, method: 'DELETE' })).status, 200);
+  const map2 = await call('/api/courses/c-lang-b/map', { cookie });
   assert.equal(map2.body.concepts.length, 7);
 
   assert.equal((await call('/api/admin/costs', { cookie })).status, 403);
@@ -269,4 +270,169 @@ test('chuẩn hoá bài AI: chữ đặt sai trường vẫn giữ, khối rỗn
   assert.equal(b.length, 2);
   assert.equal(b[0].html, 'chữ trong items');
   assert.deepEqual(b[1].items, ['một ý']);
+});
+
+/* ---------- các lỗi vận hành đã gặp ---------- */
+const fresh = async (email: string) => (await call('/api/auth/register', { body: { email, password: 'matkhau-dai', fullName: 'Lê Văn Thử' } })).cookie!;
+const giveCourse = async (cookie: string, n = 1) => {
+  const { body: c } = await call('/api/courses', { cookie, body: { name: 'Môn ' + n } });
+  const st = await prisma.enrollment.findFirstOrThrow({ where: { courseId: c.id } });
+  return { courseId: c.id as string, studentId: st.studentId };
+};
+const giveConcepts = async (courseId: string, studentId: string) => {
+  await prisma.material.create({ data: { id: 'm_' + courseId, studentId, courseId, title: 'Tài liệu 1', kind: 'txt', status: 'mapped' } });
+  await prisma.enrollment.update({ where: { studentId_courseId: { studentId, courseId } }, data: { chunkSeq: 1 } });
+  await prisma.chunk.create({ data: { id: courseId + '_D1', materialId: 'm_' + courseId, code: 'D1', ord: 1, page: 1, title: 'Ngăn xếp', text: 'Ngăn xếp vào sau ra trước' } });
+  for (const [i, n] of ['Ngăn xếp', 'Hàng đợi', 'Cây'].entries()) await prisma.concept.create({ data: { id: `${courseId}_${i}`, courseId, name: n, description: '', ord: i + 1, chunks: { create: [{ chunkId: courseId + '_D1' }] } } });
+  await prisma.conceptPrereq.create({ data: { conceptId: courseId + '_1', prereqId: courseId + '_0' } });
+};
+
+test('đăng ký, đăng nhập sai nhiều lần bị chặn, đổi mật khẩu, khóa tài khoản', async () => {
+  assert.equal((await call('/api/auth/register', { body: { email: 'x', password: 'matkhau-dai', fullName: 'A B' } })).status, 400);
+  assert.equal((await call('/api/auth/register', { body: { email: 'a1@utt.vn', password: 'ngan', fullName: 'A B' } })).status, 400);
+  const cookie = await fresh('a1@utt.vn');
+  assert.equal((await call('/api/auth/register', { body: { email: 'A1@utt.vn', password: 'matkhau-dai', fullName: 'A B' } })).status, 409);
+  const me = await call('/api/me', { cookie });
+  assert.equal(me.body.fullName, 'Lê Văn Thử');
+  assert.equal((await call('/api/courses', { cookie })).body.courses.length, 0);
+  assert.equal((await call('/api/me/password', { cookie, body: { current: 'sai', next: 'matkhau-moi-1' } })).status, 400);
+  assert.equal((await call('/api/me/password', { cookie, body: { current: 'matkhau-dai', next: 'matkhau-moi-1' } })).status, 200);
+  assert.equal((await call('/api/me', { cookie })).status, 200, 'phiên đang dùng vẫn còn');
+  let last = 0;
+  for (let i = 0; i < 10; i++) last = (await call('/api/auth/login', { body: { email: 'a1@utt.vn', password: 'sai' + i } })).status;
+  assert.equal(last, 429);
+  assert.equal((await call('/api/auth/login', { body: { email: 'a1@utt.vn', password: 'matkhau-moi-1' } })).status, 429, 'đang bị chặn thì mật khẩu đúng cũng chờ');
+  assert.equal((await call('/api/me/password', { cookie: await login('an@sv.utt.edu.vn'), body: { current: 'demo1234', next: 'matkhau-moi-1' } })).status, 403, 'tài khoản demo không đổi được');
+  const admin = await login('admin@utt.edu.vn');
+  const u = (await call('/api/admin/users', { cookie: admin })).body.users.find((x: any) => x.email === 'a1@utt.vn');
+  assert.equal((await call('/api/admin/users/' + u.id, { cookie: admin, method: 'PATCH', body: { status: 'locked' } })).status, 200);
+  assert.equal((await call('/api/me', { cookie })).status, 401, 'khóa là đăng xuất ngay');
+  const r = await call(`/api/admin/users/${u.id}/reset-password`, { cookie: admin, method: 'POST' });
+  assert.ok(r.body.tempPassword.length >= 8);
+});
+
+test('môn học: thêm, sửa, xóa; không với tới môn người khác', async () => {
+  const a = await fresh('b1@utt.vn'), b = await fresh('b2@utt.vn');
+  const { courseId } = await giveCourse(a);
+  assert.equal((await call('/api/courses/' + courseId, { cookie: b, method: 'PATCH', body: { name: 'x' } })).status, 404);
+  assert.equal((await call('/api/courses/' + courseId, { cookie: b, method: 'DELETE' })).status, 404);
+  assert.equal((await call('/api/courses/' + courseId + '/map', { cookie: b })).status, 404);
+  assert.equal((await call('/api/courses', { cookie: a, body: { name: '  ' } })).status, 400);
+  assert.equal((await call('/api/courses', { cookie: a, body: { name: 'Y', examDate: '2020-01-01' } })).status, 400);
+  assert.equal((await call('/api/courses/' + courseId, { cookie: a, method: 'PATCH', body: { name: 'Tên mới' } })).status, 200);
+  assert.equal((await call('/api/courses', { cookie: a })).body.courses[0].name, 'Tên mới');
+  assert.equal((await call('/api/me', { cookie: a, method: 'PATCH', body: { sessionMinutes: 45, freeSlots: { sat: ['08:00-10:00'] } } })).status, 200);
+  assert.deepEqual((await call('/api/me', { cookie: a })).body.freeSlots, { sat: ['08:00-10:00'] });
+  assert.equal((await call('/api/me', { cookie: a, method: 'PATCH', body: { freeSlots: {} } })).status, 400);
+  assert.equal((await call('/api/courses/' + courseId, { cookie: a, method: 'DELETE' })).status, 200);
+});
+
+test('mã đoạn không trùng giữa hai tài liệu cùng môn', async () => {
+  const cookie = await fresh('c1@utt.vn');
+  const { courseId } = await giveCourse(cookie);
+  const text = Array(60).fill('nội dung bài giảng').join(' ');
+  const up = (title: string) => call('/api/materials', { cookie, body: { courseId, title, kind: 'pdf', pages: [{ page: 1, text }, { page: 2, text }] } });
+  await up('A'); await up('B');
+  const codes = (await prisma.chunk.findMany({ where: { material: { courseId } }, orderBy: { code: 'asc' } })).map((c) => c.code);
+  assert.deepEqual(codes, ['D1', 'D2', 'D3', 'D4']);
+  await new Promise((r) => setTimeout(r, 400)); // để việc nền (không có khóa AI) kết thúc
+});
+
+test('làm sai hết bài: làm lại được, buổi đã học được đánh dấu, làm lại không vượt ngưỡng 60', async () => {
+  const cookie = await login('an@sv.utt.edu.vn');
+  const les = (await call('/api/lessons/les_an_c3', { cookie })).body;
+  const ans = (ok: boolean) => les.quiz.map((q: any) => ({ quizItemId: q.id, optionIndex: ok ? q.answer : (q.answer + 1) % 4 }));
+  assert.equal((await call('/api/lessons/les_an_c3/answers', { cookie, body: { answers: ans(false).slice(0, 1) } })).status, 400, 'thiếu câu');
+  const r1 = await call('/api/lessons/les_an_c3/answers', { cookie, body: { answers: ans(false) } });
+  assert.equal(r1.status, 200, JSON.stringify(r1.body));
+  const c = (await call('/api/courses', { cookie })).body.courses.find((x: any) => x.id === 'c-lang');
+  assert.ok(c.plan.doneCount >= 1, 'đã học thì phải đếm');
+  const doneAfterOne = c.plan.doneCount;
+  let to = 0;
+  for (let i = 0; i < 8; i++) { const r = await call('/api/lessons/les_an_c3/answers', { cookie, body: { answers: ans(true) } }); assert.equal(r.status, 200); to = r.body.mastery.to; }
+  assert.ok(to > r1.body.mastery.to && to <= 60, `làm lại chỉ lên tới ngưỡng, được ${to}`);
+  assert.equal((await call('/api/lessons/les_an_c3', { cookie })).body.answered.correct, 3);
+  assert.equal((await call('/api/courses', { cookie })).body.courses.find((x: any) => x.id === 'c-lang').plan.doneCount, doneAfterOne, 'làm lại không đếm thêm buổi');
+  const again = await call('/api/lessons', { cookie, body: { courseId: 'c-lang', conceptId: 'c3', fresh: true } });
+  assert.equal(again.status, 202, 'đã làm kiểm tra thì xin được bài mới');
+  await new Promise((r) => setTimeout(r, 400));
+});
+
+test('An xóa khái niệm không đụng dữ liệu của Bình', async () => {
+  const n = () => prisma.mastery.count({ where: { studentId: 'st_binh' } });
+  const before = await n();
+  assert.equal((await call('/api/concepts/c8', { cookie: await login('an@sv.utt.edu.vn'), method: 'DELETE' })).status, 200);
+  assert.equal(await n(), before);
+  assert.equal((await call('/api/concepts/b_c1', { cookie: await login('an@sv.utt.edu.vn'), method: 'DELETE' })).status, 404);
+});
+
+test('kế hoạch trễ buổi thì tự xếp lại', async () => {
+  const cookie = await login('binh@sv.utt.edu.vn');
+  const p = await prisma.studyPlan.findFirstOrThrow({ where: { studentId: 'st_binh' }, orderBy: { version: 'desc' } });
+  await prisma.planItem.updateMany({ where: { planId: p.id }, data: { date: new Date(Date.now() - 3 * 864e5) } });
+  const r = (await call('/api/courses/c-lang-b/plan', { cookie })).body;
+  assert.ok(r.version > p.version);
+  assert.match(r.reason, /^Bạn trễ \d+ buổi/);
+});
+
+test('bản đồ: thêm, nối (chặn vòng), gộp', async () => {
+  const cookie = await fresh('d1@utt.vn');
+  const { courseId, studentId } = await giveCourse(cookie);
+  await giveConcepts(courseId, studentId);
+  const [a, b, c] = [0, 1, 2].map((i) => `${courseId}_${i}`);
+  const add = await call(`/api/courses/${courseId}/concepts`, { cookie, body: { name: 'Ngăn xếp liên kết', prereqId: a } });
+  assert.equal(add.status, 201);
+  assert.equal(add.body.sourceCount, 1, 'tự gắn đoạn nguồn gần nhất');
+  assert.equal((await call(`/api/courses/${courseId}/concepts`, { cookie, body: { name: 'cây' } })).status, 409);
+  assert.equal((await call(`/api/concepts/${c}/prereqs`, { cookie, body: { prereqId: b } })).body.linked, true);
+  assert.equal((await call(`/api/concepts/${a}/prereqs`, { cookie, body: { prereqId: c } })).status, 409, 'a→b→c, nối c→a là vòng');
+  assert.equal((await call(`/api/concepts/${c}/prereqs`, { cookie, body: { prereqId: b } })).body.linked, false, 'bấm lần nữa là gỡ');
+  await call(`/api/concepts/${c}/prereqs`, { cookie, body: { prereqId: b } });
+  assert.equal((await call(`/api/concepts/${b}/merge`, { cookie, body: { intoId: a } })).status, 200);
+  const map = (await call(`/api/courses/${courseId}/map`, { cookie })).body.concepts;
+  assert.equal(map.length, 3);
+  assert.deepEqual(map.find((x: any) => x.id === c).prereqs, [a], 'con của nút bị gộp nối sang nút đích');
+});
+
+test('luyện tập: lấy câu cũ khi AI nghỉ, không lộ đáp án, chấm được; tiến độ, tìm kiếm, thông báo', async () => {
+  const cookie = await login('binh@sv.utt.edu.vn');
+  const p = await call('/api/courses/c-lang-b/practice', { cookie, body: {} });
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.equal(p.body.items.length, 5);
+  assert.equal(p.body.items[0].answer, undefined);
+  assert.equal(p.body.items[0].retry, true, 'câu từng sai lên đầu');
+  const r = await call('/api/courses/c-lang-b/practice/answers', { cookie, body: { answers: p.body.items.map((q: any) => ({ quizItemId: q.id, optionIndex: 0 })) } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.perItem.length, 5);
+  assert.equal(typeof r.body.perItem[0].answer, 'number');
+  const g = (await call('/api/courses/c-lang-b/progress', { cookie })).body;
+  assert.equal(g.days.length, 14);
+  assert.ok(g.answered14 >= 14 && g.readiness > 0);
+  assert.ok((await call('/api/search?q=' + encodeURIComponent('VÒNG'), { cookie })).body.results.some((x: any) => x.title === 'Vòng lặp'));
+  assert.equal((await call('/api/notifications', { cookie })).status, 200);
+  assert.equal((await call('/api/courses/c-lang/progress', { cookie })).status, 404, 'môn của An');
+});
+
+test('quản trị: cấu hình, bài bị báo sai, đặt lại dữ liệu mẫu', async () => {
+  const st = await login('binh@sv.utt.edu.vn'), admin = await login('admin@utt.edu.vn');
+  assert.equal((await call('/api/admin/users', { cookie: st })).status, 403);
+  assert.equal((await call('/api/admin/config', { cookie: admin, method: 'PATCH', body: { model: 'x y' } })).status, 400);
+  assert.equal((await call('/api/admin/config', { cookie: admin, method: 'PATCH', body: { dailyBudgetUsd: 2 } })).body.settings.dailyBudgetUsd, 2);
+  await call('/api/lessons/les_binh_c4/rating', { cookie: st, body: { rating: 'wrong' } });
+  const list = (await call('/api/admin/flagged', { cookie: admin })).body.lessons;
+  assert.equal(list[0].id, 'les_binh_c4');
+  assert.ok(list[0].sources.length >= 1);
+  assert.equal((await call('/api/admin/flagged/les_binh_c4', { cookie: admin, body: { action: 'retract' } })).status, 200);
+  assert.equal((await call('/api/lessons/les_binh_c4', { cookie: st })).status, 409, 'bài đã thu hồi');
+  assert.equal((await call('/api/admin/reset-demo', { cookie: admin, method: 'POST' })).status, 200);
+  const an = await login('an@sv.utt.edu.vn');
+  assert.equal((await call('/api/courses/c-lang/diagnostic', { cookie: an })).body.status, 'open');
+  assert.equal((await call('/api/lessons/les_binh_c4', { cookie: await login('binh@sv.utt.edu.vn') })).status, 200);
+});
+
+test('việc nền quá hạn bị đánh dấu lỗi thay vì chờ mãi', async () => {
+  await prisma.job.create({ data: { id: 'job_old', task: 'x', status: 'running', startedAt: new Date(Date.now() - 10 * 60_000) } });
+  const r = await call('/api/jobs/job_old', { cookie: await login('admin@utt.edu.vn') });
+  assert.equal(r.body.status, 'error');
+  assert.equal(r.body.error.code, 'INTERRUPTED');
 });

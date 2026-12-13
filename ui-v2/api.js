@@ -63,9 +63,12 @@
 
   /* Biên tin cậy: trường `html` do AI sinh → chỉ giữ <b>, <code>, <a href>. Thẻ lạ bị bóc, chữ giữ lại. */
   const OK = { B: [], CODE: [], A: ['href', 'data-soon'] };
+  const TAGS = 'a|b|i|u|s|em|strong|code|pre|kbd|samp|var|mark|small|sub|sup|br|hr|p|span|div|ul|ol|li|dl|dt|dd|h[1-6]|blockquote|table|thead|tbody|tfoot|tr|td|th|caption|img|svg|math|script|style|iframe|object|embed|link|meta|form|input|button|textarea|select|video|audio|source|template';
+  const TAG_RE = new RegExp('<(?!\\/?(?:' + TAGS + ')(?:\\s*\\/?>|\\s+[a-z][\\w-]*\\s*(?:=|\\/?>|\\s)))', 'gi'); // thẻ thật: <b>, </code>, <a href=…>; còn a<b và… là chữ
   function safe(html) {
     const t = document.createElement('template');
-    t.innerHTML = String(html == null ? '' : html);
+    // "<" không mở một thẻ HTML thật (vd List<String>, Map<K, V>, a<b) là chữ của mã → giữ nguyên thay vì để trình duyệt nuốt thành thẻ lạ
+    t.innerHTML = String(html == null ? '' : html).replace(TAG_RE, '&lt;');
     // querySelectorAll trả danh sách tĩnh theo thứ tự tài liệu: bóc cha xong vẫn duyệt tới con
     t.content.querySelectorAll('*').forEach(n => {
       const allow = OK[n.tagName];
@@ -76,10 +79,31 @@
     return t.innerHTML;
   }
 
-  /* Môn đang xem: ?course= trên URL, không có thì môn đang học (GET /api/me activeCourseId). Gọi sau khi shell.js đã nạp. */
-  const course = async () => param('course') || ((await (window.SEN && SEN.me)) || {}).activeCourseId || null;
+  /* Môn đang xem: ?course= trên URL → môn vừa xem trong phiên → môn mặc định của máy chủ. Gọi sau khi shell.js đã nạp. */
+  const KEY = 'sen.courseId';
+  const store = { get() { try { return sessionStorage.getItem(KEY); } catch (_) { return null; } }, set(v) { try { v ? sessionStorage.setItem(KEY, v) : sessionStorage.removeItem(KEY); } catch (_) {} } };
+  const course = async () => {
+    const p = param('course');
+    if (p) { store.set(p); return p; }
+    return store.get() || ((await (window.SEN && SEN.me)) || {}).activeCourseId || null;
+  };
 
-  window.SEN_API = { api, poll, param, safe, esc, ApiError, course };
+  /* Ô chọn môn đặt vào el; chỉ hiện khi có từ hai môn. Đổi môn → nạp lại trang với ?course=. */
+  async function coursePicker(el) {
+    if (!el) return;
+    const [{ courses }, cur] = await Promise.all([api('/api/courses'), course()]).catch(() => [{ courses: [] }]);
+    if (cur && courses.length && !courses.some(c => c.id === cur)) { store.set(null); location.replace(location.pathname); return; } // môn đã bị xóa
+    if (courses.length < 2) return;
+    el.innerHTML = '<select class="in in-sm" aria-label="Chọn môn học">' + courses.map(c => '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>';
+    el.firstChild.addEventListener('change', e => { location.href = location.pathname + '?course=' + encodeURIComponent(e.target.value); });
+  }
+
+  /* ảnh đại diện: bộ Notionists của Zoish (CC0) qua DiceBear, sinh từ seed */
+  const avatarUrl = seed => "https://api.dicebear.com/9.x/notionists/svg?seed=" + encodeURIComponent(seed);
+  /* màu nền ảnh (lớp .avbg-*): người dùng chọn; chưa chọn thì lấy theo seed để mỗi người một màu */
+  const AV_BG = ['sky', 'mint', 'peach', 'lav', 'amber', 'sun'];
+  const avatarBg = (seed, bg) => AV_BG.includes(bg) ? bg : AV_BG[[...String(seed)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % AV_BG.length];
+  window.SEN_API = { avatarUrl, avatarBg, AV_BG, api, poll, param, safe, esc, ApiError, course, coursePicker, setCourse: store.set };
 
   /* Tự kiểm (mở console): SEN_API.check() — im lặng nếu bộ lọc HTML còn đúng */
   window.SEN_API.check = () => {
@@ -90,6 +114,10 @@
       ['<a href="#" data-soon onclick="x()">ôn</a>', '<a href="#" data-soon="">ôn</a>'],
       ['<a href="javascript:alert(1)">bẫy</a>', '<a>bẫy</a>'],
       ['<script>alert(1)<\/script>', 'alert(1)'],
+      ['<code>List<String> ds</code>', '<code>List&lt;String&gt; ds</code>'],
+      ['nếu a<b và <code>Map<K, V></code>', 'nếu a&lt;b và <code>Map&lt;K, V&gt;</code>'],
+      ['dòng 1<br>dòng 2', 'dòng 1dòng 2'],
+      ['<b>x</b> <a href="#">y</a> <img src=x onerror=alert(1)>', '<b>x</b> <a href="#">y</a> '],
     ];
     t.forEach(([i, o]) => { const g = safe(i); if (g !== o) console.error('safe() lệch:', i, '→', g, '· mong đợi', o); });
     return 'safe(): ' + t.length + ' ca đã chạy';

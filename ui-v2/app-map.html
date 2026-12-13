@@ -61,8 +61,9 @@
 .tools button.danger:hover{color:var(--danger)}
 
 /* canvas PHẲNG, không lưới chấm (đặc trưng chính lấy từ shot) */
-.canvas{position:relative;margin:0 14px 14px;padding:16px 14px 20px;border-radius:20px;background:var(--map-canvas);overflow:hidden auto}
-.canvas svg:not(.inl){display:block;width:100%;height:auto;overflow:visible}
+.canvas{position:relative;margin:0 14px 14px;padding:0;border-radius:20px;background:var(--map-canvas);overflow:hidden}
+.canvas svg:not(.inl){display:block;width:100%;height:clamp(360px,62vh,600px);touch-action:none;cursor:grab;user-select:none}
+.canvas svg.is-drag{cursor:grabbing}
 .canvas-hint{position:absolute;left:16px;bottom:12px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.86);border-radius:999px;padding:5px 12px}
 .canvas-fig{position:absolute;left:18px;top:14px;width:74px;pointer-events:none;opacity:.9}
 
@@ -159,8 +160,7 @@
 /* ---------- responsive ---------- */
 @media (max-width:1240px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.rail{gap:14px}}
 @media (max-width:900px){
-  .canvas{margin:0 10px 10px;padding:12px 10px 18px;overflow-x:auto}
-  .canvas svg:not(.inl){min-width:680px}
+  .canvas{margin:0 10px 10px}
   .canvas-hint,.canvas-fig{display:none}
   .mhead .sub{max-width:none}
   .mact{margin-left:0;width:100%}
@@ -184,7 +184,7 @@
         <div class="mrow">
           <p class="sub">Mỗi nút là một khái niệm, tô theo mức thành thạo 0–100 — <b>người sửa luôn thắng</b>.</p>
           <div class="mact">
-            <button class="pick" type="button" data-soon><svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg><span id="pickLbl">Đang tải…</span><svg class="ic chev" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+            <span id="pickSlot"></span>
             <a class="btn btn-dark btn-sm" href="app-diagnostic.html" id="btnDiag">Làm bài chẩn đoán<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
           </div>
         </div>
@@ -210,16 +210,16 @@
           <h2 class="gtitle">Đang tải bản đồ…</h2>
           <span class="sp"></span>
           <div class="tools" role="toolbar" aria-label="Sửa bản đồ">
-            <button type="button" data-soon data-ic="plus">Thêm</button>
-            <button type="button" data-soon data-ic="link">Nối</button>
-            <button type="button" data-soon data-ic="git-merge">Gộp</button>
+            <button type="button" id="tAdd" data-ic="plus">Thêm</button>
+            <button type="button" id="tLink" data-ic="link">Nối</button>
+            <button type="button" id="tMerge" data-ic="git-merge">Gộp</button>
             <button type="button" class="danger" id="tDelete" data-ic="trash">Xóa</button>
           </div>
         </div>
         <div class="canvas" id="canvas">
           <svg id="graph" viewBox="0 0 850 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Đồ thị 8 khái niệm chương 4 với quan hệ tiên quyết"></svg>
           <p class="empty" id="mapEmpty" hidden>Môn này chưa có bản đồ. <a href="app-library.html">Tải tài liệu</a> để hệ thống dựng các khái niệm.</p>
-          <div class="canvas-hint">Bấm một nút để xem &amp; sửa · nét nối = cần học trước</div>
+          <div class="canvas-hint">Bấm nút để xem &amp; sửa · lăn chuột để phóng to · kéo để di chuyển</div>
           <img class="canvas-fig spot" src="assets/spot/explore.svg" alt="" width="500" height="500" data-float />
         </div>
       </article>
@@ -255,10 +255,28 @@
   </aside>
 </div>
 
+<dialog class="dlg" id="dlgAdd">
+  <form method="dialog" class="dlg-in">
+    <h2>Thêm khái niệm</h2>
+    <div style="display:grid;gap:14px;margin-top:14px">
+      <label class="fld">Tên<input class="in" id="addName" maxlength="80" required /></label>
+      <label class="fld">Mô tả ngắn<input class="in" id="addDesc" maxlength="400" placeholder="Giúp hệ thống tìm đúng đoạn trong tài liệu" /></label>
+      <label class="fld">Cần học trước<select class="in" id="addPre"></select></label>
+    </div>
+    <div class="dlg-acts"><button class="btn btn-ghost btn-sm" value="cancel" formnovalidate>Hủy</button><button class="btn btn-dark btn-sm" value="ok">Thêm</button></div>
+  </form>
+</dialog>
+<dialog class="dlg" id="dlgPick">
+  <form method="dialog" class="dlg-in">
+    <h2 id="pkTitle"></h2><p id="pkText"></p>
+    <label class="fld" style="margin-top:14px"><span id="pkLbl"></span><select class="in" id="pkSel"></select></label>
+    <div class="dlg-acts"><button class="btn btn-ghost btn-sm" value="cancel">Hủy</button><button class="btn btn-dark btn-sm" value="ok" id="pkOk"></button></div>
+  </form>
+</dialog>
 <dialog class="dlg" id="dlgDelete">
   <form method="dialog" class="dlg-in">
     <h2>Xóa khái niệm “<span id="dlgName"></span>”?</h2>
-    <p>Các nét nối tiên quyết tới nó sẽ bị gỡ. Bài học và câu hỏi đã sinh vẫn được giữ trong lịch sử. Thao tác này ghi <b>source = human</b>.</p>
+    <p>Bài học, câu hỏi và mức thành thạo của khái niệm này cũng bị xóa. Các khái niệm phía sau được nối thẳng về tiên quyết của nó.</p>
     <div class="dlg-acts"><button class="btn btn-ghost btn-sm" value="cancel">Giữ lại</button><button class="btn btn-danger btn-sm" value="ok">Xóa khái niệm</button></div>
   </form>
 </dialog>
@@ -334,11 +352,13 @@
   /* cạnh: Bezier ngang khi có khoảng hở, nếu không thì đi từ đáy xuống đỉnh */
   const route = (A, B) => {
     const ax2 = A.x + A.w / 2, bx1 = B.x - B.w / 2;
+    if (B.col - A.col > 1 && Math.abs(A.y - B.y) < H) { const k = 70; return `M${ax2} ${A.y} C${ax2 + 90} ${A.y - k}, ${bx1 - 90} ${B.y - k}, ${bx1 - 5} ${B.y}`; }
     if (bx1 - ax2 >= 24) { const mx = (ax2 + bx1) / 2; return `M${ax2} ${A.y} C${mx} ${A.y}, ${mx} ${B.y}, ${bx1 - 5} ${B.y}`; }
     const ay = A.y + H / 2, by = B.y - H / 2, my = (ay + by) / 2; return `M${A.x} ${ay} C${A.x} ${my}, ${B.x} ${my}, ${B.x} ${by - 5}`;
   };
 
   let sel = null, filt = 'all';
+  const subOf = c => c.as === false ? 'chưa chẩn đoán' : `mức ${c.m}/100 · ${LBL[lvl(c.m)]}`;
 
   function draw() {
     gE.innerHTML = ''; gL.innerHTML = ''; gN.innerHTML = '';
@@ -350,7 +370,7 @@
         + `<circle class="ico-bg" cx="32" cy="${H / 2}" r="15"/>`
         + `<g class="nico" transform="translate(24 ${H / 2 - 8}) scale(.66667)">${LM[ICO[L]]}</g>`
         + `<text class="lbl" x="56" y="${H / 2 - 3}">${short(c)}</text>`
-        + `<text class="sub" x="56" y="${H / 2 + 14}">${c.as === false ? 'chưa chẩn đoán' : `mức ${c.m}/100 · ${LBL[L]}`}</text>`
+        + `<text class="sub" x="56" y="${H / 2 + 14}">${subOf(c)}</text>`
         + `<g class="human"><circle r="9"/><path d="M-3 3l5-5 1.3 1.3-5 5H-3z M1.2 -1.2l1.3 1.3"/></g></g>`;
       gN.appendChild(g);
       const tw = Math.max($('.lbl', g).getComputedTextLength(), $('.sub', g).getComputedTextLength());
@@ -424,7 +444,7 @@
       return `<li class="${ok ? 'ok' : 'no'}"><button type="button" data-go="${k}">${short(p)}</button><span class="m">${p.m}</span>${SEN.ic(ok ? 'check' : 'x')}</li>`;
     }).join('') : '<li class="none">Khái niệm gốc — không cần học trước</li>';
     $('#selNotes').innerHTML = `<span class="tag">${SEN.ic('history')}${c.h}</span>`
-      + c.s.map(([d, p]) => `<button class="cite" type="button" data-soon>[${d}] tr. ${p}</button>`).join('');
+      + c.s.map(([d, p]) => `<span class="cite" style="cursor:default">[${d}] tr. ${p}</span>`).join('');
     if (rm || !animate) return;
     const g = $(`.node[data-id="${id}"]`, gN);
     if (g) {
@@ -441,7 +461,7 @@
   }
 
   /* ---------- tương tác ---------- */
-  gN.addEventListener('click', e => { const g = e.target.closest('.node'); if (g) show(g.dataset.id, true); });
+  gN.addEventListener('click', e => { if (dragged) return; const g = e.target.closest('.node'); if (g) show(g.dataset.id, true); });
   gN.addEventListener('keydown', e => { const g = e.target.closest('.node'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(g.dataset.id, true); } });
   $('#panel').addEventListener('click', e => { const t = e.target.closest('[data-go]'); if (t) show(t.dataset.go, true); });
   gN.addEventListener('mouseover', e => {
@@ -459,12 +479,41 @@
     $$('.fchip').forEach(x => { const on = x === b; x.classList.toggle('is-on', on); x.setAttribute('aria-pressed', on); });
     applyFilter();
   }));
-  let z = 1; const zv = $('#zval');
-  $$('[data-zoom]').forEach(b => b.addEventListener('click', () => {
-    z = Math.min(1.6, Math.max(.7, +(z + (b.dataset.zoom === '+' ? .15 : -.15)).toFixed(2)));
-    zv.textContent = z.toFixed(1) + '×';
-    if (rm) svg.style.transform = `scale(${z})`; else gsap.to(svg, { scale: z, transformOrigin: '50% 50%', duration: .35, ease: 'power2.out' });
-  }));
+  /* khung nhìn = viewBox; s = số px màn hình trên 1 đơn vị bản đồ */
+  const zv = $('#zval');
+  let base = { w: 850, h: 440 }, view = null, sc = 1, drag = null, dragged = false;
+  const setView = () => { svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`); zv.textContent = sc.toFixed(1) + '×'; };
+  function fit() { /* vừa khung nếu được, nhưng không nhỏ hơn 0,85× để chữ còn đọc được; chuỗi dài thì bắt đầu từ trái */
+    const r = svg.getBoundingClientRect(); if (!r.width) return;
+    sc = Math.max(.85, Math.min(1, r.width / base.w, r.height / base.h));
+    view = { w: r.width / sc, h: r.height / sc };
+    view.x = base.w * sc <= r.width ? (base.w - view.w) / 2 : 0;
+    view.y = (base.h - view.h) / 2;
+    setView();
+  }
+  function zoomAt(f, mx, my) {
+    if (!view) return;
+    const r = svg.getBoundingClientRect(), px = view.x + mx / sc, py = view.y + my / sc;
+    sc = Math.min(2.5, Math.max(.3, sc * f));
+    view = { w: r.width / sc, h: r.height / sc, x: px - mx / sc, y: py - my / sc };
+    setView();
+  }
+  $$('[data-zoom]').forEach(b => b.addEventListener('click', () => { const r = svg.getBoundingClientRect(); zoomAt(b.dataset.zoom === '+' ? 1.2 : 1 / 1.2, r.width / 2, r.height / 2); }));
+  svg.addEventListener('wheel', e => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * .0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  svg.addEventListener('pointerdown', e => { if (e.button !== 0 || !view) return; dragged = false; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; });
+  svg.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!dragged && Math.hypot(dx, dy) < 5) return; /* dưới 5 px vẫn tính là bấm chọn nút */
+    if (!dragged) { dragged = true; svg.setPointerCapture(e.pointerId); svg.classList.add('is-drag'); }
+    view.x = drag.vx - dx / sc; view.y = drag.vy - dy / sc; setView();
+  });
+  const endDrag = () => { drag = null; svg.classList.remove('is-drag'); };
+  svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', endDrag);
+  new ResizeObserver(() => { /* đổi cỡ khung: giữ tâm và mức phóng */
+    if (!view) return; const r = svg.getBoundingClientRect(), cx = view.x + view.w / 2, cy = view.y + view.h / 2;
+    view = { w: r.width / sc, h: r.height / sc }; view.x = cx - view.w / 2; view.y = cy - view.h / 2; setView();
+  }).observe(svg);
   const nameEl = $('#selName');
   $('#btnRename').addEventListener('click', () => {
     if ($('input', nameEl)) return;
@@ -486,6 +535,30 @@
     };
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); done(true); } if (e.key === 'Escape') done(false); });
     inp.addEventListener('blur', () => done(true));
+  });
+  /* thêm / nối / gộp: gọi API rồi tải lại bản đồ (vị trí nút tự xếp lại) */
+  const oops = e => SEN.toast(e.message, 'triangle-alert');
+  const optsFor = skip => Object.entries(C).filter(([k]) => k !== skip).map(([k, c]) => `<option value="${A.esc(k)}">${A.esc(c.n)}</option>`).join('');
+  const dAdd = $('#dlgAdd'), dPick = $('#dlgPick');
+  $('#tAdd').addEventListener('click', () => {
+    if (!course) return SEN.toast('Thêm môn học trước đã', 'info');
+    dAdd.querySelector('form').reset(); $('#addPre').innerHTML = '<option value="">Không cần gì trước</option>' + optsFor(null); if (sel) $('#addPre').value = sel; dAdd.showModal();
+  });
+  dAdd.addEventListener('close', async () => {
+    if (dAdd.returnValue !== 'ok') return;
+    try { const r = await A.api('/api/courses/' + encodeURIComponent(course) + '/concepts', { method: 'POST', body: { name: $('#addName').value, description: $('#addDesc').value, prereqId: $('#addPre').value || undefined } }); sel = r.id; await load(); SEN.toast(r.sourceCount ? `Đã thêm, gắn ${r.sourceCount} đoạn nguồn` : 'Đã thêm, nhưng chưa tìm thấy đoạn nào nói về khái niệm này', 'check'); } catch (e) { oops(e); }
+  });
+  let picking = null;
+  const pick = (mode, title, text, lbl, ok) => { if (!sel || Object.keys(C).length < 2) return SEN.toast('Cần ít nhất hai khái niệm', 'info'); picking = mode; $('#pkTitle').textContent = title; $('#pkText').textContent = text; $('#pkLbl').textContent = lbl; $('#pkOk').textContent = ok; $('#pkSel').innerHTML = optsFor(sel); dPick.showModal(); };
+  $('#tLink').addEventListener('click', () => sel && pick('link', `Nối “${C[sel].n}”`, 'Chọn khái niệm phải học trước. Nếu hai khái niệm đang nối thì thao tác này gỡ nét nối.', 'Cần học trước', 'Nối hoặc gỡ'));
+  $('#tMerge').addEventListener('click', () => sel && pick('merge', `Gộp “${C[sel].n}”`, 'Đoạn nguồn, bài học và câu hỏi dồn sang khái niệm bạn chọn. Không hoàn tác được.', 'Gộp vào', 'Gộp'));
+  dPick.addEventListener('close', async () => {
+    if (dPick.returnValue !== 'ok') return;
+    const id = sel, to = $('#pkSel').value, p = '/api/concepts/' + encodeURIComponent(id);
+    try {
+      if (picking === 'link') { const r = await A.api(p + '/prereqs', { method: 'POST', body: { prereqId: to } }); await load(); SEN.toast(r.linked ? 'Đã nối' : 'Đã gỡ nét nối', 'check'); }
+      else { await A.api(p + '/merge', { method: 'POST', body: { intoId: to } }); sel = to; await load(); SEN.toast('Đã gộp khái niệm', 'check'); }
+    } catch (e) { oops(e); }
   });
   const dlg = $('#dlgDelete');
   const askDelete = () => { $('#dlgName').textContent = C[sel].n; dlg.showModal(); };
@@ -521,16 +594,21 @@
     ids.forEach(id => d(id));
     const cols = [];
     ids.forEach(id => (cols[depth[id]] = cols[depth[id]] || []).push(id));
-    const GX = 230, GY = 96, PX = 110, PY = 60, rows = Math.max(1, ...cols.map(c => c.length));
-    const W = Math.max(850, PX * 2 + (cols.length - 1) * GX), Hh = Math.max(440, PY * 2 + (rows - 1) * GY);
-    const ox = (W - PX * 2 - (cols.length - 1) * GX) / 2;
-    cols.forEach((col, x) => col.forEach((id, i) => { C[id].x = PX + ox + x * GX; C[id].y = Hh / 2 + (i - (col.length - 1) / 2) * GY; }));
-    svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`);
-    svg.style.minWidth = W > 850 ? Math.round(W * .8) + 'px' : ''; /* chuỗi dài: giữ chữ đọc được, khung cuộn ngang */
+    /* đo bề rộng nút bằng chữ thật (cùng công thức với draw) → cột rộng bằng nút to nhất của nó, không đè nhau */
+    const probe = el('g', { class: 'node' }); probe.innerHTML = '<text class="lbl"></text><text class="sub"></text>'; gN.appendChild(probe);
+    ids.forEach(id => { const c = C[id]; probe.children[0].textContent = short(c); probe.children[1].textContent = subOf(c); c.w = Math.max(168, Math.ceil(Math.max(probe.children[0].getComputedTextLength(), probe.children[1].getComputedTextLength())) + 74); });
+    probe.remove();
+    const GAP = 72, GY = 96, PX = 48, PY = 60, rows = Math.max(1, ...cols.map(c => c.length));
+    const colW = cols.map(col => Math.max(...col.map(id => C[id].w)));
+    const span = colW.reduce((a, b) => a + b, 0) + GAP * (cols.length - 1);
+    const W = Math.max(850, span + PX * 2), Hh = Math.max(440, PY * 2 + (rows - 1) * GY);
+    let cx = (W - span) / 2;
+    cols.forEach((col, x) => { col.forEach((id, i) => { Object.assign(C[id], { col: x, x: cx + colW[x] / 2, y: Hh / 2 + (i - (col.length - 1) / 2) * GY }); }); cx += colW[x] + GAP; });
+    base = { w: W, h: Hh }; fit();
   }
   async function load() {
     course = course || await A.course();
-    if (!course) { $('.gtitle').textContent = 'Chưa có môn học'; return; }
+    if (!course) { $('.gtitle').textContent = 'Chưa có môn học'; $('#mapEmpty').innerHTML = 'Bạn chưa có môn nào. <a class="link-arrow" href="app-term.html?add=1">Thêm môn học</a>'; $('#mapEmpty').hidden = false; return; }
     try { map = await A.api('/api/courses/' + encodeURIComponent(course) + '/map'); }
     catch (e) { SEN.toast(e.message, 'triangle-alert'); return; }
     C = {}; E = [];
@@ -543,7 +621,6 @@
       k.prereqs.forEach(p => E.push([p, k.id]));
     });
     $('.gtitle').textContent = `${map.courseName} · ${map.concepts.length} khái niệm`;
-    $('#pickLbl').textContent = map.courseName;
     $('#graph').setAttribute('aria-label', `Đồ thị ${map.concepts.length} khái niệm môn ${map.courseName} với quan hệ tiên quyết`);
     const dg = $('#btnDiag');
     dg.href = 'app-diagnostic.html?course=' + encodeURIComponent(course);
@@ -555,7 +632,7 @@
     draw(); show(sel, false);
   }
   async function boot() {
-    await load();
+    await load(); A.coursePicker($('#pickSlot'));
     if (!sel) return;
     if (rm) return;
     const paths = $$('.eg .edge', gE);

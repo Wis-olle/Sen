@@ -3,7 +3,7 @@
 import { prisma } from '../db.ts';
 import { daysBetween } from '../domain/planner.ts';
 import { fail, fmtDM, isoDate } from '../http.ts';
-import { recomputePlan } from './diagnostic.ts';
+import { recomputePlan, refreshIfLate } from './diagnostic.ts';
 
 type StudentRow = { id: string; sessionMinutes: number; freeSlots: unknown };
 const DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -14,6 +14,7 @@ const slotOf = (hhmm: string | undefined) => { const h = Number(hhmm?.split(':')
 export async function planScreen(student: StudentRow, courseId: string, now = new Date()) {
   const enr = await prisma.enrollment.findUnique({ where: { studentId_courseId: { studentId: student.id, courseId } }, include: { course: true } });
   if (!enr) throw fail(404, 'NOT_FOUND', 'Không tìm thấy môn học của bạn');
+  await refreshIfLate(student, courseId, now);
   const versions = await prisma.studyPlan.findMany({ where: { studentId: student.id, courseId }, orderBy: { version: 'desc' }, include: { items: { orderBy: { ord: 'asc' }, include: { concept: true } } } });
   const free = (student.freeSlots ?? {}) as Record<string, string[]>;
   const week0 = mondayOf(now);
@@ -23,7 +24,7 @@ export async function planScreen(student: StudentRow, courseId: string, now = ne
   const cur = versions[0];
   const items = (cur?.items ?? []).map((it) => {
     const first = free[DOW[it.date.getDay()]]?.[0]?.split('-')[0];
-    return { id: it.id, conceptId: it.conceptId, conceptName: it.concept.name, date: isoDate(it.date), ...cell(it.date), slot: slotOf(first), time: first ?? '', minutes: it.minutes, status: 'todo' as string, href: `app-lesson.html?course=${courseId}&concept=${it.conceptId}` };
+    return { id: it.id, conceptId: it.conceptId, conceptName: it.concept.name, date: isoDate(it.date), ...cell(it.date), slot: slotOf(first), time: first ?? '', minutes: it.minutes, status: it.status, href: `app-lesson.html?course=${courseId}&concept=${it.conceptId}` };
   }).filter((x) => x.week >= 0 && x.week <= 1);
 
   // Buổi đã học: câu trả lời bài học trong 2 tuần hiển thị, gom theo (khái niệm, ngày)
@@ -38,8 +39,9 @@ export async function planScreen(student: StudentRow, courseId: string, now = ne
     const hh = `${a.at.getHours()}:${String(a.at.getMinutes()).padStart(2, '0')}`;
     done.set(key, { id: `done_${key}`, conceptId: a.quizItem.conceptId, conceptName: a.quizItem.concept.name, date: isoDate(a.at), ...cell(a.at), slot: slotOf(hh), time: hh, minutes: student.sessionMinutes, status: 'done', href: `app-lesson.html?course=${courseId}&concept=${a.quizItem.conceptId}` });
   }
-  const todayIso = isoDate(now);
-  const all = [...done.values(), ...items.filter((it) => !(it.date === todayIso && done.has(`${it.conceptId}|${todayIso}`)))];
+  // buổi học ngoài kế hoạch (tự mở bài) chỉ có ở Attempt; buổi trong kế hoạch đã đánh dấu done thì không lặp
+  const planned = new Set(items.filter((it) => it.status === 'done').map((it) => `${it.conceptId}|${it.date}`));
+  const all = [...[...done.entries()].filter(([k]) => !planned.has(k)).map(([, v]) => v), ...items];
 
   const weeks = [0, 1].map((w) => {
     const start = new Date(week0.getTime() + w * 7 * DAY);
@@ -65,7 +67,7 @@ export async function planScreen(student: StudentRow, courseId: string, now = ne
 
   return {
     courseId, courseName: enr.course.name, examDate: enr.examDate ? isoDate(enr.examDate) : null,
-    daysToExam: enr.examDate ? daysBetween(now, enr.examDate) : null, sessionMinutes: student.sessionMinutes,
+    daysToExam: enr.examDate && daysBetween(now, enr.examDate) >= 0 ? daysBetween(now, enr.examDate) : null, examPassed: Boolean(enr.examDate && daysBetween(now, enr.examDate) < 0), sessionMinutes: student.sessionMinutes,
     version: cur?.version ?? 0, reason: cur?.reason ?? null, delta,
     versions: versions.map((v) => ({ version: v.version, reason: v.reason, at: v.createdAt.toISOString(), label: `${fmtDM(v.createdAt)} · ${String(v.createdAt.getHours()).padStart(2, '0')}:${String(v.createdAt.getMinutes()).padStart(2, '0')}`, itemCount: v.items.length })),
     weeks, items: all, exam,

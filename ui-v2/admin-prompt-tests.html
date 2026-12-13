@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kiểm thử prompt — Sen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@1,9..144,500;1,9..144,600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="app.css" />
+<style>
+/* ---- riêng Quản trị: kiểm thử ---- */
+  .go{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:18px}
+  .go .fld{flex:1 1 260px}.go .btn{height:44px}
+  .out{display:grid;gap:14px}
+  .out .card{background:var(--white);border:1px solid var(--line-2)}
+  .out ol,.out ul{margin:8px 0 0;padding-left:20px;font-size:14px;line-height:1.6}
+  .facts{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+</head>
+<body data-page="prompt-tests" data-role="admin" data-title="Kiểm thử prompt">
+<div class="app no-rail">
+  <aside class="sb" id="sb"></aside>
+  <main class="main" id="main">
+    <header class="tb" id="tb"></header>
+    <div class="content">
+<div class="ph"><div><p class="sub">Soạn thử một bài rồi chấm bằng đúng cổng bám nguồn. Bài không được giao cho sinh viên; chỉ dùng tài liệu của hai tài khoản mẫu.</p></div></div>
+      <form class="card card--amber go" id="f" data-reveal>
+        <label class="fld">Khái niệm<select class="in" name="conceptId" required></select></label>
+        <label class="fld">Model<select class="in" name="fast"><option value="">Model soạn bài</option><option value="1">Model nhanh</option></select></label>
+        <button class="btn btn-dark btn-sm" type="submit">Chạy thử</button>
+      </form>
+      <div class="sec-h"><h2>Kết quả</h2><span class="tag tag--soft" id="state">chưa chạy lần nào</span></div>
+      <div class="out" id="out"></div>
+    </div>
+  </main>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.0/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.0/ScrollTrigger.min.js"></script>
+<script src="api.js"></script>
+<script src="icons.js"></script>
+<script src="shell.js"></script>
+<script src="motion.js"></script>
+<script src="motion-assets.js"></script>
+<script>
+/* Kiểm thử prompt: GET/POST /api/admin/prompt-test → job → kết quả cổng bám nguồn. Kết quả chỉ giữ trong phiên xem. */
+(function () {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const A = SEN_API, esc = A.esc, rm = SEN.rm, oops = e => SEN.toast(e.message, 'triangle-alert');
+  const f = $('#f');
+  A.api('/api/admin/prompt-test').then(r => { f.elements.conceptId.innerHTML = r.targets.map(t => `<option value="${esc(t.conceptId)}">${esc(t.conceptName)} · ${esc(t.student)}</option>`).join('') || '<option value="">Chưa có dữ liệu mẫu</option>'; }).catch(oops);
+  f.addEventListener('submit', async e => {
+    e.preventDefault(); const b = $('#f [type=submit]'); b.disabled = true;
+    const t0 = Date.now(), tick = setInterval(() => { $('#state').innerHTML = '<span class="spin" aria-hidden="true"></span>đang soạn · ' + Math.round((Date.now() - t0) / 1000) + ' giây'; }, 1000);
+    try {
+      const r = await A.api('/api/admin/prompt-test', { method: 'POST', body: { conceptId: f.elements.conceptId.value, fast: f.elements.fast.value === '1' } });
+      const x = (await A.poll(r.jobId)).test;
+      $('#out').insertAdjacentHTML('afterbegin', `<article class="card"><div class="card-h"><h3>${esc(x.conceptName)} · ${esc(x.student)}</h3><span class="tag ${x.ok ? 'tag--green' : ''}" ${x.ok ? '' : 'style="background:var(--danger-tint)"'}>${x.ok ? 'Đạt cổng bám nguồn' : 'Không đạt'}</span></div><div class="facts"><span class="tag">${esc(x.model)}</span><span class="tag">${(x.ms / 1000).toFixed(1).replace('.', ',')} giây</span><span class="tag">${x.citationCount} trích dẫn</span><span class="tag">${x.quiz} câu kiểm tra</span><span class="tag">${x.inputTokens} vào · ${x.outputTokens} ra</span><span class="tag">${x.costUsd.toFixed(4).replace('.', ',')} USD</span></div>${x.problems.length ? `<ul>${x.problems.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}<ol>${x.sections.map(s => `<li>${A.safe(s.title)} <span class="muted small">(${s.blocks} khối)</span></li>`).join('')}</ol></article>`);
+      $('#state').textContent = $$('#out .card').length + ' lần chạy';
+    } catch (err) { oops(err); $('#state').textContent = 'lỗi: ' + err.message; }
+    clearInterval(tick); b.disabled = false;
+  });
+})();
+</script>
+</body>
+</html>

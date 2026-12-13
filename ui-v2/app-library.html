@@ -79,7 +79,7 @@
       <div class="ph">
         <div><p class="eyebrow">Tài liệu riêng tư của bạn · Học kỳ 20261</p></div>
         <div class="ph-actions">
-          <button class="btn btn-white btn-sm" type="button" data-soon title="Mở qua extension"><svg class="ic" aria-hidden="true"><use href="#i-library-big"/></svg>Nhập từ thư viện số</button>
+          <a class="btn btn-white btn-sm" href="http://thuvien.utt.edu.vn:8080/jspui" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-library-big"/></svg>Thư viện số UTT</a>
           <button class="btn btn-dark btn-sm" type="button" id="btnUpload">Tải lên<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></button>
         </div>
       </div>
@@ -94,12 +94,12 @@
         <!-- thẻ đang xử lý (vân gạch chéo) được chèn trước vùng thả, từ GET /api/materials -->
         <!-- vùng thả: khối nhấn hổ phách; chiếm cả hàng khi không có tài liệu đang xử lý -->
         <label class="card card--amber c12 drop" id="drop" data-reveal>
-          <input type="file" id="file" accept=".pdf,.txt,.md,text/plain,text/markdown,application/pdf" aria-label="Chọn tài liệu để tải lên" />
+          <input type="file" id="file" accept=".pdf,.docx,.pptx,.txt,.md,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation" aria-label="Chọn tài liệu để tải lên" />
           <img class="spot" src="assets/spot/note.svg" alt="" width="500" height="500" data-float />
           <div class="drop-main">
             <b>Kéo thả tài liệu vào đây</b>
-            <p>PDF có chữ, text, markdown · tối đa 50 MB · tối đa 80 trang mỗi lần</p>
-            <div class="fmt"><span>PDF</span><span>TXT</span><span>MD</span></div>
+            <p>PDF có chữ, Word, PowerPoint, text, markdown · tối đa 50 MB · tối đa 80 trang mỗi lần</p>
+            <div class="fmt"><span>PDF</span><span>DOCX</span><span>PPTX</span><span>TXT</span><span>MD</span></div>
             <span class="btn btn-dark btn-xs">Chọn tệp</span>
           </div>
         </label>
@@ -144,7 +144,7 @@
 <dialog class="dlg" id="dlgUp">
   <form method="dialog" class="dlg-in up-form">
     <h2>Tải “<span id="upName"></span>”</h2>
-    <p>Tài liệu là riêng tư của bạn. Hệ thống trích chữ, cắt đoạn theo trang rồi dựng bản đồ khái niệm của môn.</p>
+    <p>Chỉ bạn thấy tài liệu này. Chữ trong tài liệu được gửi tới Google Gemini để dựng bản đồ khái niệm, nên đừng tải tài liệu mật.</p>
     <label class="fl">Môn học<select class="in" id="upCourse" required></select></label>
     <div class="pages" id="upPages">
       <label class="fl">Từ trang<input class="in" type="number" id="upFrom" min="1" inputmode="numeric" placeholder="1" /></label>
@@ -163,14 +163,14 @@
 </dialog>
 <script>
 /* Kho học liệu: GET /api/materials → thẻ đang xử lý (stepper theo Material.status, poll job 2 s) + lưới tài liệu;
-   POST /api/materials (multipart) sau hộp chọn môn/khoảng trang; Thử lại / Xóa. */
+   chọn tệp → đọc chữ trên trình duyệt → POST /api/materials {pages}; Thử lại / Xóa. */
 (function () {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const A = SEN_API, esc = A.esc, rm = SEN.rm;
   const drop = $('#drop'), file = $('#file'), grid = $('#grid'), tpl = $('#tplDoc'), docs = $('#docsDb');
   const STEP = { uploaded: 0, extracted: 1, indexed: 2, mapped: 3 };
   const STEP_LBL = [['Đã tải', 'Đang tải'], ['Đã trích xuất', 'Trích xuất'], ['Đã lập chỉ mục', 'Lập chỉ mục'], ['Đã có bản đồ', 'Bản đồ']];
-  const COVER = { pdf: ['var(--tint-amber)', 'book.svg'], txt: ['var(--tint-mint)', 'document.svg'], md: ['var(--tint-sky)', 'document.svg'] };
+  const COVER = { pdf: ['var(--tint-amber)', 'book.svg'], txt: ['var(--tint-mint)', 'document.svg'], md: ['var(--tint-sky)', 'document.svg'], docx: ['var(--tint-sky)', 'document.svg'], pptx: ['var(--tint-peach)', 'book-open.svg'] };
   const today = new Date().toDateString();
   const when = iso => { const d = new Date(iso); const t = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); return d.toDateString() === today ? 'hôm nay ' + t : String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); };
   const meta = m => [m.pageCount ? m.pageCount + ' trang' : '', m.chunkCount + ' đoạn'].filter(Boolean).join(' · ');
@@ -224,7 +224,7 @@
     $('#cntConcepts').textContent = mapped.reduce((n, m) => n + m.conceptCount, 0);
     $('#cntMaps').textContent = new Set(mapped.map(m => m.courseId)).size + ' bản đồ';
     document.dispatchEvent(new CustomEvent('sen:data', { detail: { els: [$('#cntAll'), $('#cntChunks'), $('#cntConcepts')] } }));
-    busy.forEach(m => m.job && watch(m.job.id, m.id));
+    busy.forEach(m => m.job && m.job.id && watch(m.job.id, m.id));
   }
 
   async function load() {
@@ -247,31 +247,79 @@
       .finally(() => watching.delete(jobId));
   }
 
+  /* PDF được đọc ngay trên máy người dùng (pdf.js): tệp gốc không rời máy, chỉ chữ được gửi đi; mỗi lần tối đa 80 trang */
+  const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/';
+  async function readPdf(f, from, to, step) {
+    if (f.size > 50e6) throw new Error('Tệp quá lớn (tối đa 50 MB)');
+    let lib;
+    try { lib = await import(PDFJS + 'pdf.min.mjs'); } catch (_) { throw new Error('Không tải được bộ đọc PDF. Kiểm tra mạng rồi thử lại.'); }
+    lib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs';
+    let doc;
+    try { doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), verbosity: 0 }).promise; }
+    catch (e) { throw new Error(/password/i.test(e.name + e.message) ? 'PDF có mật khẩu, hãy gỡ mật khẩu rồi tải lại.' : 'Không mở được tệp PDF này.'); }
+    if (from > doc.numPages) throw new Error(`Tài liệu chỉ có ${doc.numPages} trang`);
+    const last = Math.min(doc.numPages, Math.max(from, to), from + 79), pages = [];
+    for (let n = from; n <= last; n++) {
+      const tc = await (await doc.getPage(n)).getTextContent();
+      pages.push({ page: n, text: tc.items.map(i => (i.str || '') + (i.hasEOL ? '\n' : '')).join('') });
+      if (n % 5 === 0 || n === last) step(`Đang đọc trang ${n}/${last}`);
+    }
+    doc.loadingTask.destroy();
+    if (last < Math.min(to, doc.numPages)) SEN.toast(`Lấy trang ${from}–${last}; mỗi lần tối đa 80 trang`, 'info');
+    return pages;
+  }
+
+  /* Word/PowerPoint (.docx/.pptx) là tệp zip chứa XML: mở bằng JSZip ngay trên máy, chỉ lấy chữ.
+     docx → cả bài một khối (máy chủ tự chia đoạn); pptx → mỗi slide một trang, theo khoảng trang đã chọn */
+  async function readOffice(f, kind, from, to) {
+    let JSZip;
+    try { JSZip = (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm')).default; } catch (_) { throw new Error('Không tải được bộ đọc Office. Kiểm tra mạng rồi thử lại.'); }
+    let zip;
+    try { zip = await JSZip.loadAsync(f); } catch (_) { throw new Error('Không mở được tệp này (có thể bị hỏng hoặc có mật khẩu).'); }
+    const xml = async name => new DOMParser().parseFromString(await zip.file(name).async('string'), 'application/xml');
+    const paras = (doc, p, t) => [...doc.getElementsByTagName(p)].map(el => [...el.getElementsByTagName(t)].map(x => x.textContent).join('')).filter(s => s.trim()).join('\n');
+    if (kind === 'docx') {
+      if (!zip.file('word/document.xml')) throw new Error('Không mở được tệp Word này.');
+      return [{ page: 1, text: paras(await xml('word/document.xml'), 'w:p', 'w:t') }];
+    }
+    const slides = Object.keys(zip.files).map(n => +(n.match(/^ppt\/slides\/slide(\d+)\.xml$/) || [])[1]).filter(Boolean).sort((a, b) => a - b);
+    if (!slides.length) throw new Error('Không mở được tệp PowerPoint này.');
+    const pages = [];
+    for (const n of slides.filter(n => n >= from && n <= to).slice(0, 80)) pages.push({ page: n, text: paras(await xml(`ppt/slides/slide${n}.xml`), 'a:p', 'a:t') });
+    return pages;
+  }
+
   /* chọn tệp → hộp chọn môn & khoảng trang → POST multipart */
   function ask(f) {
     if (!f) return;
-    if (!/\.(pdf|txt|md)$/i.test(f.name)) return SEN.toast('Chỉ nhận PDF, TXT hoặc MD', 'triangle-alert');
-    if (!courses.length) return SEN.toast('Bạn chưa có môn học nào để gắn tài liệu', 'triangle-alert');
+    if (/\.(doc|ppt)$/i.test(f.name)) return SEN.toast('Tệp Word/PowerPoint đời cũ: mở bằng Office rồi Lưu thành .docx/.pptx', 'triangle-alert');
+    if (!/\.(pdf|docx|pptx|txt|md)$/i.test(f.name)) return SEN.toast('Chỉ nhận PDF, Word (.docx), PowerPoint (.pptx), TXT hoặc MD', 'triangle-alert');
+    if (!courses.length) { SEN.toast('Thêm môn học trước đã', 'info'); setTimeout(() => { location.href = 'app-term.html?add=1'; }, 900); return; }
     pending = f;
     $('#upName').textContent = f.name;
-    $('#upPages').hidden = $('#upHint').hidden = !/\.pdf$/i.test(f.name);
+    $('#upPages').hidden = $('#upHint').hidden = !/\.(pdf|pptx)$/i.test(f.name);
     $('#upFrom').value = ''; $('#upTo').value = '';
     $('#dlgUp').showModal();
   }
   $('#dlgUp').addEventListener('close', async () => {
     const f = pending; pending = null;
     if ($('#dlgUp').returnValue !== 'ok' || !f) return;
-    const fd = new FormData();
-    fd.set('file', f); fd.set('courseId', $('#upCourse').value);
-    if ($('#upFrom').value) fd.set('fromPage', $('#upFrom').value);
-    if ($('#upTo').value) fd.set('toPage', $('#upTo').value);
+    const courseId = $('#upCourse').value, from = +$('#upFrom').value || 1, to = +$('#upTo').value || Infinity;
+    const title = f.name.replace(/\.[^.]+$/, ''), kind = f.name.split('.').pop().toLowerCase();
+    // thẻ tạm trong lúc trình duyệt đọc tệp
+    const tmp = { id: 'tmp', title, kind, courseId, courseName: (courses.find(c => c.id === courseId) || {}).name || '', createdAt: new Date().toISOString(), status: 'uploaded', pageCount: 0, chunkCount: 0, conceptCount: 0, job: { id: null, step: 'Đang đọc tài liệu…' } };
+    list.unshift(tmp); render();
+    const step = t => { const s = $('.proc[data-id="tmp"] .status', grid); if (s) s.innerHTML = '<span class="spin" aria-hidden="true"></span>' + esc(t); };
+    const clearTmp = () => { list = list.filter(m => m.id !== 'tmp'); render(); };
     try {
-      const r = await A.api('/api/materials', { method: 'POST', body: fd });
+      const pages = kind === 'pdf' ? await readPdf(f, from, to, step) : kind === 'docx' || kind === 'pptx' ? await readOffice(f, kind, from, to) : [{ page: 1, text: await f.text() }];
+      step('Đang gửi lên…');
+      const r = await A.api('/api/materials', { method: 'POST', body: { courseId, title, kind, pages } });
       await load();
       const el = $(`.proc[data-id="${r.materialId}"]`, grid);
       if (el && !rm) gsap.from(el, { y: -16, opacity: 0, duration: .6, ease: 'power3.out' });
       watch(r.jobId, r.materialId);
-    } catch (e) { SEN.toast(e.message, 'triangle-alert'); }
+    } catch (e) { clearTmp(); SEN.toast(e.message, 'triangle-alert'); }
   });
 
   docs.addEventListener('click', async e => {

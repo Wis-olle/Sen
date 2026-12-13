@@ -111,3 +111,11 @@ test('bóc mã đoạn bị chép vào câu chữ, giữ chữ thường', async
   assert.equal(stripCodeMentions('xem [D5], rồi tiếp', ['D5']), 'xem, rồi tiếp');
   assert.equal(stripCodeMentions('D4 là mã thường ở đầu câu và D40 khác', ['D4']), 'D4 là mã thường ở đầu câu và D40 khác');
 });
+
+test('planner: ngày thi đã qua vẫn xếp được lịch, nhắc cập nhật ngày thi', () => {
+  const base = { today: new Date('2026-12-11T09:00:00+07:00'), freeSlots: { mon: ['20:00-22:00'], wed: ['20:00-22:00'], fri: ['20:00-22:00'] }, sessionMinutes: 30, concepts: [{ id: 'c1', name: 'Biến', score: 10 }], edges: [] };
+  const out = plan({ ...base, examDate: new Date('2026-12-07T07:00:00+07:00') });
+  assert.ok(out.items.length >= 1);
+  assert.equal(out.daysToExam, null);
+  assert.match(out.reason, /ngày thi đã qua/);
+});

@@ -39,6 +39,8 @@ body{overflow-x:clip;background:var(--cream)}
 .sb-nav a.is-active,.sb-nav a.is-hover{color:var(--white)}
 .sb-nav a.is-active{background:var(--ink)} /* chạy được không cần JS; html.gsap → viên than là .sb-ghost trượt */
 .gsap .sb-nav a.is-active{background:transparent}
+/* nhóm "Khác" không có viên than trượt (.sb-ghost chỉ ở nhóm chính) → giữ nền than tĩnh */
+.gsap .sb-nav.sb-more a.is-active{background:var(--ink)}
 .gsap .sb-nav a.is-active.is-off{color:var(--sb-ink)}
 .sb-nav .badge{margin-left:auto;font-family:var(--num);font-size:11px;font-weight:700;background:var(--ink);color:var(--amber);border-radius:999px;padding:2px 7px;min-width:20px;text-align:center;line-height:1.4}
 .sb-nav a.is-active .badge{background:var(--amber);color:var(--ink)}
@@ -106,7 +108,9 @@ body{overflow-x:clip;background:var(--cream)}
 .rail .rh{display:grid;gap:12px}
 .prof{display:grid;place-items:center;gap:3px;text-align:center}
 .prof .av{width:84px;height:84px;border-radius:50%;background:var(--tint-sky);display:grid;place-items:center;margin-bottom:6px;overflow:hidden}
-.prof .av :is(img,svg.inl){width:100%;height:100%;object-fit:cover;object-position:50% 18%;transform:scale(1.9) translateY(10%)}
+.prof .av img{width:100%;height:100%}
+.av>img{width:100%;height:100%;border-radius:50%;display:block}
+.avbg-sky{background:var(--tint-sky)!important}.avbg-mint{background:var(--tint-mint)!important}.avbg-peach{background:var(--tint-peach)!important}.avbg-lav{background:var(--tint-lav)!important}.avbg-amber{background:var(--tint-amber)!important}.avbg-sun{background:#fbd37b!important}
 .prof b{font-size:15px}.prof small{font-size:12.5px;color:var(--muted)}
 .cal-h{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:15px;margin-bottom:6px}
 .cal-h span{display:flex;gap:2px}
@@ -377,6 +381,35 @@ textarea.in{height:auto;min-height:88px;padding:10px 14px;resize:vertical;line-h
 .sb-backdrop{position:fixed;inset:0;background:rgba(29,29,29,.35);z-index:39;display:none}
 .spot{display:block;pointer-events:none}
 
+/* ---------- mẫu dùng chung cho màn biểu mẫu / luyện tập / quản trị ---------- */
+[hidden]{display:none!important}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--cream);border-radius:12px;padding:4px;gap:2px;justify-self:start}
+.seg button{min-height:32px;padding:0 14px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--ink-2);transition:background .2s,color .2s}
+.seg button.is-on{background:var(--ink);color:var(--white)}
+.fld{display:grid;gap:6px;font-size:13px;font-weight:700;min-width:0}
+.fld small{font-weight:500;color:var(--muted);font-size:12px}
+.frm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.frm .full{grid-column:1/-1}
+.frm-acts{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:18px}
+select.in{cursor:pointer}
+.in-sm{height:40px;width:auto;max-width:220px;font-size:13.5px;font-weight:600;background:var(--cream);border-color:transparent}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.spin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(1turn)}}
+/* ô tìm kiếm + chuông: bảng thả xuống */
+.search input{border:0;background:transparent;font:inherit;color:var(--ink);width:100%;outline:none}
+.search{position:relative;overflow:visible}
+.me-wrap .menu a[hidden]{display:none}
+.drop-list{position:absolute;left:0;right:0;top:calc(100% + 8px);min-width:280px;background:var(--white);border:1px solid var(--line-2);border-radius:16px;box-shadow:var(--shadow-float);padding:6px;z-index:50;white-space:normal}
+.bell-wrap{position:relative}
+.bell-wrap .drop-list{left:auto;right:0;width:min(340px,calc(100vw - 32px))}
+.drop-list a{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:10px;font-size:14px;color:var(--ink);font-weight:600;line-height:1.35}
+.drop-list a:hover,.drop-list a:focus-visible{background:var(--cream)}
+.drop-list a small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.drop-list .ic{width:16px;height:16px;color:var(--amber-deep);margin-top:2px}
+.drop-list p{padding:12px;font-size:13.5px;color:var(--muted)}
+@media (max-width:700px){.frm{grid-template-columns:1fr}}
+
 /* ---------- Responsive ---------- */
 @media (max-width:1240px){
   .app,.app.no-rail{grid-template-columns:var(--sb-w) minmax(0,1fr)}
@@ -468,8 +501,11 @@ html[data-m~="e5"] .sec-h{border-radius:12px}
 /* failsafe thuần CSS (không cần JS/rAF): sau 3,5 s theo đồng hồ tài liệu, ép khung + rail về opacity 1 — kể cả khi tab bị bóp khung hình giữa intro */
 @keyframes mSettle{to{opacity:1}}
 html.gsap .sb-nav li,html.gsap .sb .brand,html.gsap .promo,html.gsap .sb-user,html.gsap .tb>*,html.gsap .ph>*,html.gsap .alert,html.gsap .rail [data-reveal],html.gsap .rail [data-pop],html.gsap .rail [data-pop-row]>*{animation:mSettle .01s linear 3.5s forwards}
-/* màn thấp: sidebar không đủ chỗ → ẩn thẻ gợi ý thay vì bị cắt */
-@media (max-height:700px) and (min-width:901px){.promo{display:none}}
+/* màn thấp: sidebar không đủ chỗ → ẩn thẻ gợi ý thay vì bị cắt.
+   REVIEW-35 (a): 700px quá thấp — trong khoảng 701–843px thẻ gợi ý vẫn hiện nhưng
+   hình doodle (top:-36px) đè lên mục "Học kỳ của tôi" và thẻ người dùng bị cắt đáy.
+   Nâng ngưỡng lên 860px: chỉ hiện khi đủ chỗ cho doodle hở nav + thẻ người dùng trọn. */
+@media (max-height:860px) and (min-width:901px){.promo{display:none}}
 
 /* SVG nội tuyến bởi motion-assets.js: kế thừa mọi rule của img qua :is(img,svg.inl) */
 svg.inl{display:inline-block;height:auto;overflow:visible}

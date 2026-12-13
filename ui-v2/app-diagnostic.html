@@ -178,7 +178,7 @@
   $('#btnDemo').addEventListener('click', () => { DEMO.forEach((a, i) => ans[i] = a); cur = Q.length - 1; render(1); SEN.toast('Đã điền 10 câu theo mẫu trả lời của An — bấm Nộp bài', 'wand-sparkles'); });
   let secs = 12 * 60; setInterval(() => { if (document.hidden || secs <= 0 || $('#result').style.display === 'block') return; secs--; $('#clock').textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`; }, 1000);
   async function submit() {
-    if (!DG) return showResult(null);                       // ?done hoặc thiếu ?course → dữ liệu tĩnh, đường thoát hiểm
+    if (!DG) return;
     // REVIEW-32 P2 #16: gọi AI thật thì chờ lâu — nút phải nói nó đang bận, như nút đăng nhập
     const nb = $('#btnNext'), lbl = nb.innerHTML; nb.disabled = true; nb.textContent = 'Đang chấm…';
     try {
@@ -225,7 +225,6 @@
     if (st) show(); else gsap.to([quiz, band], { y: -12, opacity: 0, duration: .35, ease: 'power2.in', onComplete: show });
   }
   render(0);
-  if (/[?&]done/.test(location.search)) { DEMO.forEach((a, i) => ans[i] = a); cur = Q.length - 1; render(0); submit(); }
 
   /* ---- GET /api/courses/{id}/diagnostic (hợp đồng §3.6): ?done giữ nguyên dữ liệu tĩnh ---- */
   const url = c => `/api/courses/${encodeURIComponent(c)}/diagnostic`;
@@ -242,7 +241,7 @@
     let d;
     state('<p class="q-text" style="display:flex;align-items:center;gap:10px"><span class="spin" aria-hidden="true"></span>Đang chuẩn bị đề chẩn đoán…</p><p class="small muted">Môn mới tải tài liệu thì hệ thống soạn câu hỏi theo bản đồ kiến thức, thường dưới một phút.</p>');
     try {
-      d = await SEN_API.api(url(c));
+      d = await SEN_API.api(url(c) + (SEN_API.param('regenerate') ? '?regenerate=1' : ''));
       if (d.jobId) { await SEN_API.poll(d.jobId); d = await SEN_API.api(url(c)); }   // 202: đang sinh đề
     } catch (e) {
       state(`<p class="q-text">${SEN_API.esc(e.message)}</p><div class="q-nav"><span class="sp"></span><button class="btn btn-dark btn-sm" type="button" id="dgRetry">Thử lại</button></div>`);
@@ -255,7 +254,7 @@
       Q = d.items.map(it => ({ id: it.id, k: it.conceptName, t: SEN_API.safe(it.questionHtml), o: (it.options || []).map(SEN_API.safe) }));
       ans.length = Q.length; ans.fill(null); cur = 0; drawSq(); render(0);
     }
-    if (Array.isArray(d.demoAnswers)) DEMO = d.demoAnswers;
+    if (Array.isArray(d.demoAnswers)) DEMO = d.demoAnswers; else { const bd = $('#btnDemo'); if (bd) bd.hidden = true; } // nút điền nhanh chỉ dành cho tài khoản mẫu
     if (d.timeLimitMin) secs = d.timeLimitMin * 60;
     if (d.courseName) $('.ph .eyebrow').textContent = ['Chẩn đoán đầu vào', d.courseName, d.chapterLabel].filter(Boolean).join(' · ');
     const b = $$('.ph .sub b');
@@ -264,9 +263,10 @@
     if (d.conceptCount) $('#dgConcepts').textContent = d.conceptCount;
     if (d.status === 'submitted' && d.result) showResult(d.result, true);
   }
-  let course = SEN_API.param('course');
-  try { course = course || sessionStorage.getItem('sen.courseId'); } catch (_) {}
-  if (course && !/[?&]done/.test(location.search)) load(course);
+  {
+    state('<p class="q-text"><span class="spin" aria-hidden="true"></span> Đang mở…</p>');
+    SEN_API.course().then(c => c ? load(c) : state('<p class="q-text">Bạn chưa có môn học nào để chẩn đoán.</p><div class="q-nav"><span class="sp"></span><a class="btn btn-dark btn-sm" href="app-term.html?add=1">Thêm môn học</a></div>'));
+  }
 })();
 </script>
 </body>

@@ -224,8 +224,8 @@
           <div class="prose" style="margin-bottom:12px"><p>Trả lời xong, mức thành thạo đổi ngay và kế hoạch tuần được tính lại nếu cần.</p></div>
           <div class="qz" id="qz"></div>
           <div class="qz-done" id="qzDone" aria-live="polite">
-            <div class="big"><span id="qzScore">0</span><small>/3</small></div>
-            <p><b>Mức thành thạo Phụ thuộc bắc cầu: <span id="qzFrom">20</span> → <span id="qzTo">34</span>.</b> Bạn vẫn dưới ngưỡng 60 nên phiên ôn 3NF sáng Chủ nhật được giữ nguyên; kế hoạch tính lại thành <b>v3</b>: <span id="qzReason">thêm 5 câu ôn bắc cầu vào tối 11/09 vì bạn sai câu về trung gian là khóa.</span></p>
+            <div class="big"><span id="qzScore">0</span><small id="qzTotal">/3</small></div>
+            <div><p></p><div class="frm-acts" style="margin-top:12px"><button class="btn btn-ghost btn-xs" type="button" id="qzRedo">Làm lại câu kiểm tra</button><button class="btn btn-ghost btn-xs" type="button" id="qzFresh">Soạn bài mới</button></div></div>
           </div>
         </section>
 
@@ -309,22 +309,17 @@
   });
   async function finish() {
     /* POST /api/lessons/{id}/answers một lần khi đủ 3 câu (hợp đồng §3.12); không có bài từ API thì chấm tại chỗ như cũ */
-    let R = null;
-    if (LESSON) {
-      try { R = await A.api(`/api/lessons/${encodeURIComponent(LESSON.id)}/answers`, { method: 'POST', body: { answers: QZ.map((q, i) => ({ quizItemId: q.id, optionIndex: PICK[i] })) } }); }
-      catch (e) { if (e.code === 'ALREADY_SUBMITTED' && e.body && e.body.result) R = e.body.result; else SEN.toast(e.message, 'triangle-alert'); }
-    }
+    let R;
+    try { R = await A.api(`/api/lessons/${encodeURIComponent(LESSON.id)}/answers`, { method: 'POST', body: { answers: QZ.map((q, i) => ({ quizItemId: q.id, optionIndex: PICK[i] })) } }); }
+    catch (e) { return SEN.toast(e.message, 'triangle-alert'); }
     const M = R && R.mastery, P = R && R.plan, done = $('#qzDone');
-    const from = M ? M.from : 20, to = M ? M.to : 20 + right * 6 - (3 - right) * 2;
-    const concept = LESSON && LESSON.conceptName || 'Phụ thuộc bắc cầu';
-    const sum = P && P.summary || 'Bạn vẫn dưới ngưỡng 60 nên phiên ôn 3NF sáng Chủ nhật được giữ nguyên;';
-    const reason = P && P.reason || (right === 3 ? 'gộp phiên ôn bắc cầu vào tối 11/09 vì bạn đã nắm chắc trung gian là khóa.' : 'thêm 5 câu ôn bắc cầu vào tối 11/09 vì bạn còn sai câu về trung gian là khóa.');
-    $('#qzScore').textContent = R ? R.correct : right;
-    $('#qzDone p').innerHTML = `<b>Mức thành thạo ${A.esc(concept)}: <span id="qzFrom">${from}</span> → <span id="qzTo">${to}</span>.</b> ${A.esc(sum)} Kế hoạch tính lại thành <b>v${P ? P.version : 3}</b>: <span id="qzReason">${A.esc(reason)}</span>`;
+    const from = M.from, to = M.to;
+    $('#qzScore').textContent = R.correct; $('#qzTotal').textContent = '/' + R.total;
+    $('#qzDone p').innerHTML = `<b>Mức thành thạo ${A.esc(M.conceptName)}: <span id="qzFrom">${from}</span> → <span id="qzTo">${to}</span>.</b> ${A.esc(P.summary)} Kế hoạch tính lại thành <b>v${P.version}</b>: <span id="qzReason">${A.esc(P.reason)}</span>`;
+    if (R.next) $('.next .small').innerHTML = `Tiếp theo: <b>${A.esc(R.next.conceptName)}</b>`;
     done.classList.add('show');
     document.dispatchEvent(new CustomEvent('sen:finish', { detail: { el: $('#qzScore') } })); // motion.js D3: ăn mừng một lần
-    const LBL = ['', 'Rất yếu', 'Yếu', 'Cần ôn', 'Khá'], lv = M && M.level || (to < 20 ? 1 : to < 40 ? 2 : to < 60 ? 3 : 4);
-    const label = M && M.levelLabel || LBL[lv], msg = R && R.toast || 'Kế hoạch đã tính lại — phiên bản 3 (thêm ôn bắc cầu 11/09)';
+    const lv = M.level, label = M.levelLabel, msg = R.toast;
     const apply = () => { $('#lvlTop').textContent = label; $('#lvlTop').className = 'lvl lvl-' + lv; };
     if (rm) { $('#scTop').textContent = to; $('#ringTop').style.setProperty('--p', to); apply(); SEN.toast(msg, 'route'); return; }
     const o = { v: from };
@@ -334,6 +329,16 @@
       .fromTo('#mpTop', { scale: 1 }, { scale: 1.08, duration: .25, yoyo: true, repeat: 1, ease: 'sine.inOut', onComplete: apply }, .3)
       .add(() => SEN.toast(msg, 'route'), 1.3);
   }
+  $('#qzRedo').addEventListener('click', () => { $('#qzDone').classList.remove('show'); drawQz(); $('#kiem-tra').scrollIntoView({ behavior: rm ? 'auto' : 'smooth' }); });
+  $('#qzFresh').addEventListener('click', async () => {
+    if (!LESSON) return;
+    wait(true, 'Đang soạn bài mới cho bạn', 'Đang soạn bài…'); scrollTo({ top: 0 });
+    try {
+      const r = await A.api('/api/lessons', { method: 'POST', body: { courseId: LESSON.courseId, conceptId: LESSON.conceptId, fresh: true } });
+      if (r.jobId) { step('Đang xem lại chỗ bạn làm sai…'); await A.poll(r.jobId, j => { step(j.step || 'Đang soạn…'); lwBar.style.setProperty('--p', j.progress || 0); }); }
+      location.href = `app-lesson.html?course=${encodeURIComponent(LESSON.courseId)}&concept=${encodeURIComponent(LESSON.conceptId)}`;
+    } catch (e) { wait(false); SEN.toast(e.message, 'triangle-alert'); } // bài cũ vẫn còn đó
+  });
   const MSG = { easy: 'Đã ghi “dễ hiểu” — bài sau giữ kiểu ví dụ bảng dữ liệu', tooEasy: 'Đã ghi “quá dễ” — bài sau tăng độ khó và rút phần ôn', tooHard: 'Đã ghi “quá khó” — bài sau thêm ví dụ và chia nhỏ hơn', wrong: 'Đã đưa bài vào hàng đợi kiểm tra của quản trị' };
   $$('.rate .btn').forEach(b => b.addEventListener('click', async () => {
     $$('.rate .btn').forEach(x => x.classList.remove('is-on')); b.classList.add('is-on');
@@ -358,9 +363,9 @@
     switch (b.type) {
       case 'para': return `<p>${A.safe(b.html)}${chip(b.cite)}</p>`;
       case 'list': return `<ul>${(b.items || []).map(i => `<li><i></i><span>${A.safe(i)}</span></li>`).join('')}</ul>`;
-      case 'chain': return `<div class="chain" aria-label="Sơ đồ chuỗi">${(b.nodes || []).map((n, i) => `<span class="nd${i === b.keyIndex ? ' key' : ''}">${A.esc(n)}</span>`).join(`<span class="ar">${ARROW}</span>`)}${b.note ? `<span class="note">${A.esc(b.note)}</span>` : ''}</div>`;
+      case 'chain': return `<div class="chain" aria-label="Sơ đồ chuỗi">${(b.nodes || []).map((n, i) => `<span class="nd${i === b.keyIndex ? ' key' : ''}">${A.safe(n)}</span>`).join(`<span class="ar">${ARROW}</span>`)}${b.note ? `<span class="note">${A.safe(b.note)}</span>` : ''}</div>`;
       case 'table': { const hl = new Set((b.highlightCells || []).map(c => c.join(':')));
-        return `<table class="tbl">${b.caption ? `<caption>${A.safe(b.caption)}${chip(b.cite)}</caption>` : ''}<thead><tr>${(b.headers || []).map(h => `<th>${A.esc(h)}</th>`).join('')}</tr></thead><tbody>${(b.rows || []).map((r, i) => `<tr>${r.map((c, j) => `<td${hl.has(i + ':' + j) ? ` class="dup" data-dup="${A.esc(b.highlightLabel || 'lặp')}"` : ''}>${A.esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`; }
+        return `<table class="tbl">${b.caption ? `<caption>${A.safe(b.caption)}${chip(b.cite)}</caption>` : ''}<thead><tr>${(b.headers || []).map(h => `<th>${A.safe(h)}</th>`).join('')}</tr></thead><tbody>${(b.rows || []).map((r, i) => `<tr>${r.map((c, j) => `<td${hl.has(i + ':' + j) ? ` class="dup" data-dup="${A.esc(b.highlightLabel || 'lặp')}"` : ''}>${A.safe(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`; }
       case 'memory': { const eff = b.kind === 'effective_explanation';
         return `<div class="mem${eff ? ' good' : ''}" data-pop>${SEN.ic(eff ? 'lightbulb' : 'brain')}<div><b>${A.safe(b.title)}<span class="kind kind--${eff ? 'eff' : 'mis'}">${A.esc(b.kindLabel || '')}</span></b><p>${A.safe(b.text)}</p><small>${A.esc(b.evidence || '')}</small></div></div>`; }
       case 'callout': return `<div class="outside"><span class="lbl">${SEN.ic('circle-alert')}${A.esc(b.label || '')}</span><div class="prose"><p>${A.safe(b.html)}${chip(b.cite)}</p></div></div>`;
@@ -405,6 +410,7 @@
       QZ = L.quiz.map(q => ({ id: q.id, q: A.safe(q.questionHtml), o: (q.options || []).map(A.safe), a: q.answer, ok: A.safe(q.explanationOk), no: A.safe(q.explanationWrong), cite: q.cite }));
       drawQz();
       leaf($('#kiem-tra .sec-h h2'), `Kiểm tra ${QZ.length} câu`);
+      if (L.answered) { $('#qzScore').textContent = L.answered.correct; $('#qzTotal').textContent = '/' + L.answered.total; $('#qzDone p').innerHTML = '<b>Bạn đã làm phần này.</b> Làm lại để nhớ lâu hơn (tính nửa điểm, tối đa tới ngưỡng 60), hoặc nhờ hệ thống soạn bài mới nhắm vào chỗ còn sai.'; $('#qzDone').classList.add('show'); }
     }
     if (Array.isArray(L.sources) && L.sources.length) {
       $('.srcs').innerHTML = L.sources.map(x => `<div class="s">${chip(x)}<span>${A.esc(x.title)}</span></div>`).join('');
@@ -449,10 +455,16 @@
       step('Đang đọc kế hoạch tuần…');
       try {
         const { courses } = await A.api('/api/courses');
-        const c = (courses || []).find(x => x.next && x.next.action === 'lesson');
+        const c = (courses || []).find(x => x.next && (x.next.action === 'lesson' || x.next.action === 'practice'));
         if (c) { location.replace(c.next.href); return; }
-      } catch (_) { /* chưa đăng nhập hoặc lỗi mạng → giữ bài mẫu tĩnh */ }
-      wait(false); glow(); return;
+        const first = (courses || [])[0];
+        wait(true, 'Chưa có bài nào để học', 'Bài học hôm nay');
+        lwBar.parentNode.hidden = true;
+        lwStep.innerHTML = !first ? 'Thêm môn học rồi tải giáo trình lên. <a class="link-arrow" href="app-term.html?add=1">Thêm môn</a>'
+          : first.next.action === 'diagnostic' ? `Làm bài chẩn đoán ${A.esc(first.name)} để hệ thống biết bắt đầu từ đâu. <a class="link-arrow" href="${A.esc(first.next.href)}">Làm ngay</a>`
+          : 'Tải tài liệu môn học lên để hệ thống soạn bài. <a class="link-arrow" href="app-library.html">Mở Kho học liệu</a>';
+      } catch (e) { waitErr(e.message); }
+      return;
     }
     try {
       let id = lessonId;

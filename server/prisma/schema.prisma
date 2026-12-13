@@ -1,6 +1,7 @@
-// Sen — mô hình dữ liệu rút gọn theo 02-ke-hoach-demo.md §4, đủ cho luồng demo
-// đăng nhập → chọn môn → chẩn đoán → bài học. SQLite không có enum: các cột "kiểu" là String,
-// giá trị hợp lệ ghi trong chú thích. StudyPlan/PlanItem/TutorMessage thêm ở lát sau.
+// Sen — mô hình dữ liệu. SQLite (cục bộ) và Turso (trên mạng) dùng chung schema này.
+// SQLite không có enum: các cột "kiểu" là String, giá trị hợp lệ ghi trong chú thích.
+// Môn học là RIÊNG của từng sinh viên (mỗi Course đúng một Enrollment): sửa/xóa khái niệm không đụng tới người khác,
+// khái niệm rút từ tài liệu riêng tư không lộ sang tài khoản khác.
 
 generator client {
   provider = "prisma-client"
@@ -42,6 +43,8 @@ model Student {
   freeSlots       Json // { mon: ["19:00-21:00"], ... }
   preferredFormat String // reading | example | exercise
   sessionMinutes  Int          @default(30)
+  avatar          String?      @default(cuid()) // seed ảnh Notionists (DiceBear, CC0); null ở tài khoản cũ → dùng id
+  avatarBg        String? // sky | mint | peach | lav | amber | sun; null → giao diện tự chọn theo seed
   enrollments     Enrollment[]
   materials       Material[]
   masteries       Mastery[]
@@ -89,7 +92,7 @@ model Job {
   id        String    @id @default(cuid())
   studentId String?
   student   Student?  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  task      String // lesson.generate | diagnostic.generate
+  task      String // lesson.generate | diagnostic.generate | material.ingest | prompt.test
   status    String    @default("queued") // queued | running | done | error
   step      String?
   progress  Int       @default(0)
@@ -103,7 +106,7 @@ model Job {
 
 model Course {
   id          String       @id @default(cuid())
-  code        String       @unique
+  code        String
   name        String
   lecturer    String?
   term        String?
@@ -122,6 +125,7 @@ model Enrollment {
   examDate  DateTime?
   examRoom  String?
   grade     Float?
+  chunkSeq  Int       @default(0) // số mã đoạn đã cấp trong môn: D1, D2… chạy liên tục qua mọi tài liệu, không dùng lại
 
   @@id([studentId, courseId])
 }
@@ -134,10 +138,9 @@ model Material {
   course     Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
   title      String
   kind       String // pdf | md | txt
-  path       String
+  path       String    @default("") // chữ được trích ngay trên trình duyệt, máy chủ không giữ tệp gốc
   status     String    @default("uploaded") // uploaded | extracted | indexed | mapped | failed
   error      String?
-  externalId String? // id knowledge base phía DeepTutor
   createdAt  DateTime  @default(now())
   chunks     Chunk[]
   concepts   Concept[]
@@ -257,6 +260,7 @@ model Lesson {
   model         String?
   costUsd       Float      @default(0)
   rating        String? // easy | tooEasy | tooHard | wrong
+  flag          String? // open | resolved — sinh viên báo "sai", quản trị xử lý
   items         QuizItem[]
   createdAt     DateTime   @default(now())
 }
@@ -299,7 +303,7 @@ model AiCall {
   studentId       String?
   student         Student? @relation(fields: [studentId], references: [id], onDelete: SetNull)
   task            String // concept_map | diagnostic | lesson | tutor | ...
-  provider        String // deeptutor | gemini
+  provider        String // gemini
   model           String
   promptVersion   String?
   inputTokens     Int      @default(0)
@@ -310,4 +314,17 @@ model AiCall {
   ok              Boolean  @default(true)
   error           String?
   at              DateTime @default(now())
+}
+
+// Bộ đếm chống dò mật khẩu / lạm dụng (cửa sổ cố định). Nằm trong CSDL vì máy chủ serverless không giữ bộ nhớ chung.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+}
+
+// Cài đặt quản trị đổi được lúc chạy (một dòng id = "app")
+model Setting {
+  id    String @id
+  value Json
 }

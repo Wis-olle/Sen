@@ -31,16 +31,17 @@ export const ADMIN = { id: 'us_admin', email: 'admin@utt.edu.vn' };
 
 export const COURSES = [
   { id: 'c-lang', code: 'IT2101', name: 'Lập trình C', lecturer: 'ThS. Trần Văn Dũng', term: '20261', examDate: inDays(10), examRoom: 'A3-205' },
+  { id: 'c-lang-b', code: 'IT2101', name: 'Lập trình C', lecturer: 'ThS. Trần Văn Dũng', term: '20261', examDate: inDays(10), examRoom: 'A3-205' },
   { id: 'c-math', code: 'MA1102', name: 'Toán rời rạc', lecturer: 'TS. Phạm Thị Lan', term: '20261', examDate: inDays(15), examRoom: 'B1-102' },
   { id: 'c-net', code: 'IT2205', name: 'Mạng máy tính', lecturer: 'TS. Lê Minh Hòa', term: '20261', examDate: null, examRoom: null },
 ];
-// An học 3 môn, Bình chỉ Lập trình C
-export const ENROLLMENTS: Array<[string, string]> = [['st_an', 'c-lang'], ['st_an', 'c-math'], ['st_an', 'c-net'], ['st_binh', 'c-lang']];
+// An học 3 môn, Bình chỉ Lập trình C (bản môn riêng: mỗi sinh viên một Course để sửa bản đồ không đụng nhau)
+export const ENROLLMENTS: Array<[string, string]> = [['st_an', 'c-lang'], ['st_an', 'c-math'], ['st_an', 'c-net'], ['st_binh', 'c-lang-b']];
 
 export const MATERIAL_TITLE = 'Giáo trình Ngôn ngữ lập trình C';
 export const MATERIALS = [
   { id: 'm_clang', studentId: 'st_an', courseId: 'c-lang', title: MATERIAL_TITLE, kind: 'pdf', path: 'data/utt_1630_giao_trinh_C.pdf', status: 'mapped' },
-  { id: 'm_clang_b', studentId: 'st_binh', courseId: 'c-lang', title: MATERIAL_TITLE, kind: 'pdf', path: 'data/utt_1630_giao_trinh_C.pdf', status: 'mapped' },
+  { id: 'm_clang_b', studentId: 'st_binh', courseId: 'c-lang-b', title: MATERIAL_TITLE, kind: 'pdf', path: 'data/utt_1630_giao_trinh_C.pdf', status: 'mapped' },
 ];
 
 export const CONCEPTS = [
@@ -105,7 +106,7 @@ export const LESSON_AN: LessonDoc = {
     ] },
     { key: 'prereq', title: 'Ôn nhanh tiên quyết: Câu lệnh điều kiện', tag: 'bạn đang {{c3}}/100', blocks: [
       { type: 'para', html: 'Vòng lặp sống bằng một biểu thức điều kiện, y hệt <code>if</code>. Nhớ hai điều: <code>==</code> là so sánh, <code>=</code> là gán; và trong C mọi giá trị khác 0 đều được coi là đúng.', cite: 'D3' },
-      { type: 'para', html: 'Bạn từng đánh giá bài Câu lệnh điều kiện là “dễ hiểu”, nên bài hôm nay không giảng lại từ đầu, chỉ dùng lại. <a href="#" data-soon>Ôn lại 5 phút</a>' },
+      { type: 'para', html: 'Bạn từng đánh giá bài Câu lệnh điều kiện là “dễ hiểu”, nên bài hôm nay không giảng lại từ đầu, chỉ dùng lại.' },
     ] },
     { key: 'explain', title: 'Giải thích', blocks: [
       { type: 'para', html: 'Một vòng <code>for</code> có <b>ba thành phần</b> cách nhau bởi dấu chấm phẩy: khởi tạo chạy đúng một lần, điều kiện được kiểm tra <b>trước</b> mỗi vòng, bước nhảy chạy <b>sau</b> mỗi vòng.', cite: 'D4' },
@@ -212,5 +213,5 @@ export const LESSON_AN_C3: LessonDoc = {
 export const LESSONS = [
   { id: 'les_an_c3', studentId: 'st_an', conceptId: 'c3', doc: LESSON_AN_C3 },
   { id: 'les_an_c4', studentId: 'st_an', conceptId: 'c4', doc: LESSON_AN },
-  { id: 'les_binh_c4', studentId: 'st_binh', conceptId: 'c4', doc: LESSON_BINH },
+  { id: 'les_binh_c4', studentId: 'st_binh', conceptId: 'b_c4', doc: LESSON_BINH },
 ];

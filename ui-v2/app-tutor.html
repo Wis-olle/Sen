@@ -92,7 +92,7 @@
     <div class="content">
       <div class="ph">
         <div><p class="eyebrow" id="crumb">Trợ giảng</p></div>
-        <div class="ph-actions"><button class="btn btn-white btn-sm" type="button" data-soon><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg>Lịch sử</button><button class="btn btn-ghost btn-sm" type="button" id="btnClear"><svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg>Hội thoại mới</button></div>
+        <div class="ph-actions"><span id="pickSlot"></span><button class="btn btn-ghost btn-sm" type="button" id="btnClear"><svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg>Hội thoại mới</button></div>
       </div>
 
       <article class="card chat" data-reveal>
@@ -197,8 +197,8 @@
   /* ngữ cảnh: môn, tài liệu (bật/tắt để giới hạn nguồn), trí nhớ (bật/tắt = PATCH /api/memories/{id}), câu gợi ý */
   const KIND = { misconception: ['nhầm lẫn', 'kind--mis', 'brain'], effective_explanation: ['cách hiểu tốt', 'kind--eff', 'lightbulb'], preference: ['sở thích', 'kind--eff', 'heart'] };
   async function boot() {
-    course = await Ap.course();
-    if (!course) return;
+    course = await Ap.course(); Ap.coursePicker($('#pickSlot'));
+    if (!course) { $('#askTitle').textContent = 'Bạn chưa có môn học nào'; $('#chips').innerHTML = '<a class="btn btn-dark btn-sm" href="app-term.html?add=1">Thêm môn học</a>'; return; }
     let ctx;
     try { ctx = await Ap.api('/api/courses/' + encodeURIComponent(course) + '/tutor'); } catch (e) { return SEN.toast(e.message, 'triangle-alert'); }
     $('#crumb').textContent = ctx.courseName;
