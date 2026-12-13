@@ -191,7 +191,7 @@
   const inMain = el => el && navMain && navMain.contains(el);
   // vị trí theo bounding rect so với <ul>: offsetTop sai vì <li> mang transform sau intro (trở thành offsetParent → luôn 0)
   const navY = el => Math.round(el.getBoundingClientRect().top - navMain.getBoundingClientRect().top);
-  placeGhost = (el = active, d = .35) => { if (!ghost || !el || !inMain(el)) { if (ghost && !inMain(el)) gsap.to(ghost, { opacity: 0, duration: .2 }); return; } gsap.to(ghost, { y: navY(el), opacity: 1, duration: d, ease: 'power3.out', overwrite: 'auto' }); };
+  placeGhost = (el = active, d = .35) => { if (!ghost || !el || !inMain(el)) { if (ghost && !inMain(el)) gsap.to(ghost, { opacity: 0, duration: .2, overwrite: true }); /* overwrite: hủy tween trượt đang chạy, không thì nó xong sau và bật lại opacity 1 (khối đen kẹt) */ return; } gsap.to(ghost, { y: navY(el), opacity: 1, duration: d, ease: 'power3.out', overwrite: 'auto' }); };
   if (ghost && active && inMain(active)) gsap.set(ghost, { y: navY(active), opacity: 1, scaleX: warm ? 1 : 0, transformOrigin: '0 50%' });
   $$('.sb-nav:not(.sb-more) a').forEach(a => {
     a.addEventListener('mouseenter', () => { placeGhost(a); a.classList.add('is-hover'); if (active && active !== a) active.classList.add('is-off'); });
