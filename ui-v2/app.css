@@ -108,7 +108,7 @@ body{overflow-x:clip;background:var(--cream)}
 .rail .rh{display:grid;gap:12px}
 .prof{display:grid;place-items:center;gap:3px;text-align:center}
 .prof .av{width:84px;height:84px;border-radius:50%;background:var(--tint-sky);display:grid;place-items:center;margin-bottom:6px;overflow:hidden}
-.prof .av :is(img,svg.inl){width:100%;height:100%;object-fit:cover;object-position:50% 18%;transform:scale(1.9) translateY(10%)}
+.prof .av img{width:100%;height:100%}
 .prof b{font-size:15px}.prof small{font-size:12.5px;color:var(--muted)}
 .cal-h{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:15px;margin-bottom:6px}
 .cal-h span{display:flex;gap:2px}

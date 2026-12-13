@@ -84,7 +84,7 @@
 
   <aside class="rail" aria-label="Hồ sơ và tiến độ">
     <h2>Hồ sơ<a class="ibtn" href="app-term.html#ho-so" aria-label="Sửa hồ sơ"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg></a></h2>
-    <div class="prof" data-reveal><span class="av"><img src="assets/doodles/sitting-reading-blue.svg" alt="" width="800" height="600" /></span><small>CNTT · K64 · mục tiêu: qua môn</small></div>
+    <div class="prof" data-reveal><span class="av"><img alt="" width="84" height="84" hidden /></span><small>CNTT · K64 · mục tiêu: qua môn</small></div>
     <div data-reveal>
       <div class="cal-h"><span id="calTitle"></span><span><button class="ibtn" type="button" aria-label="Tháng trước" data-mon="-1"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button><button class="ibtn" type="button" aria-label="Tháng sau" data-mon="1"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button></span></div>
       <div class="cal" role="img" id="cal" aria-label="Lịch tháng"></div>
@@ -114,6 +114,8 @@
     const s = m && (m.student || m); if (!s || !s.fullName) return;
     const pill = $('#secCourses .pill');
     if (pill && pill.firstChild) pill.firstChild.textContent = s.fullName.trim().split(/\s+/).pop();
+    const av = $('.prof .av img');
+    if (av && s.avatar) { av.src = SEN_API.avatarUrl(s.avatar); av.hidden = false; }
     const prof = $('.prof small');
     if (prof) prof.textContent = [s.major, s.cohort, s.goal && 'mục tiêu: ' + s.goal].filter(Boolean).join(' · ');
   });

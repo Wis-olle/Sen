@@ -28,6 +28,12 @@
   .slots .ic{width:16px;height:16px;opacity:0}
   .slots label:has(:checked){background:var(--amber);border:1.5px solid var(--amber-deep)}.slots label:has(:checked) .ic{opacity:1}
   .slots label:has(:focus-visible){outline:3px solid var(--ink);outline-offset:2px}
+  .avs{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .avs button{width:56px;height:56px;border-radius:50%;background:var(--tint-sky);border:2px solid transparent;overflow:hidden;padding:0;transition:border-color .2s,transform .2s}
+  .avs button:hover{transform:translateY(-2px)}
+  .avs button[aria-checked=true]{border-color:var(--ink)}
+  .avs button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+  .avs img{width:100%;height:100%;display:block}
   .rail .fld{font-size:12.5px}
   .rail form{display:grid;gap:10px}
   @media (max-width:700px){.cs .when{text-align:left}.pf{padding:16px}.slots{grid-template-columns:44px repeat(7,minmax(0,1fr));gap:4px}.slots .pt small{display:none}}
@@ -49,6 +55,7 @@
       <div class="sec-h" id="ho-so"><h2>Hồ sơ học tập</h2></div>
       <form class="card pf" id="pf">
         <div class="frm">
+          <div class="fld full">Ảnh đại diện<small>Bấm để chọn, rồi Lưu hồ sơ.</small><div class="avs" id="avs" role="radiogroup" aria-label="Ảnh đại diện"></div><button class="btn btn-ghost btn-xs" type="button" id="avMore" style="justify-self:start">Đổi bộ khác</button></div>
           <label class="fld">Họ và tên<input class="in" name="fullName" maxlength="80" required /></label>
           <label class="fld">Ngành<input class="in" name="major" maxlength="80" /></label>
           <label class="fld">Khóa<input class="in" name="cohort" maxlength="20" placeholder="K64" /></label>
@@ -160,17 +167,26 @@
     ['fullName', 'major', 'cohort', 'goal'].forEach(k => { f.elements[k].value = me[k] || ''; });
     const sel = f.elements.sessionMinutes; if (![...sel.options].some(o => +o.value === me.sessionMinutes)) sel.add(new Option(me.sessionMinutes + ' phút', me.sessionMinutes)); sel.value = me.sessionMinutes;
     $$('#fmt button').forEach(b => { const on = b.dataset.v === me.preferredFormat; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', on); });
+    avs();
     const fs = me.freeSlots || {};
     $('#slots').innerHTML = '<b></b>' + DAYS.map(d => `<b>${d[1]}</b>`).join('') + PARTS.map(([n, def, inPart]) => `<span class="pt">${n}<small>${def.replace('-', '–').replace(/:00/g, 'h')}</small></span>` + DAYS.map(([k, lb]) => { const old = (fs[k] || []).find(s => inPart(+s.split(':')[0])); return `<label title="${lb} ${n.toLowerCase()} ${old || def}"><input type="checkbox" data-d="${k}" value="${old || def}" ${old ? 'checked' : ''} aria-label="${lb} ${n}" />${SEN.ic('check')}</label>`; }).join('')).join('');
     if (/@sv\.utt\.edu\.vn$/.test(me.email) && /^(an|binh)@/.test(me.email)) { $('#pw button').disabled = true; $('#btnDel').disabled = true; $('#pw small').textContent = 'Tài khoản demo không đổi mật khẩu được'; }
   }
+  /* ảnh đại diện: ảnh đang dùng + 7 ảnh ngẫu nhiên */
+  const seed = () => Math.random().toString(36).slice(2, 10);
+  function avs() {
+    const list = [me.avatar, ...Array.from({ length: 7 }, seed)];
+    $('#avs').innerHTML = list.map((v, i) => `<button type="button" role="radio" aria-checked="${v === me.avatar}" aria-label="Ảnh ${i + 1}" data-v="${esc(v)}"><img src="${A.avatarUrl(v)}" alt="" width="56" height="56" /></button>`).join('');
+  }
+  $('#avs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; me.avatar = b.dataset.v; $$('#avs button').forEach(x => x.setAttribute('aria-checked', x === b)); });
+  $('#avMore').addEventListener('click', avs);
   $('#fmt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; me.preferredFormat = b.dataset.v; $$('#fmt button').forEach(x => { x.classList.toggle('is-on', x === b); x.setAttribute('aria-checked', x === b); }); });
   $('#pf').addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target, freeSlots = {};
     $$('#slots input:checked').forEach(i => (freeSlots[i.dataset.d] = freeSlots[i.dataset.d] || []).push(i.value));
     const b = $('#pf [type=submit]'); b.disabled = true;
-    try { const r = await A.api('/api/me', { method: 'PATCH', body: { fullName: f.elements.fullName.value, major: f.elements.major.value, cohort: f.elements.cohort.value, goal: f.elements.goal.value, sessionMinutes: +f.elements.sessionMinutes.value, preferredFormat: me.preferredFormat, freeSlots } }); say(r.message); $('#pfNote').textContent = 'Lộ trình các môn đã xếp lại theo hồ sơ mới.'; }
+    try { const r = await A.api('/api/me', { method: 'PATCH', body: { fullName: f.elements.fullName.value, major: f.elements.major.value, cohort: f.elements.cohort.value, goal: f.elements.goal.value, sessionMinutes: +f.elements.sessionMinutes.value, preferredFormat: me.preferredFormat, avatar: me.avatar, freeSlots } }); say(r.message); $('#pfNote').textContent = 'Lộ trình các môn đã xếp lại theo hồ sơ mới.'; }
     catch (err) { oops(err); }
     b.disabled = false;
   });

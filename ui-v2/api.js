@@ -95,7 +95,9 @@
     el.firstChild.addEventListener('change', e => { location.href = location.pathname + '?course=' + encodeURIComponent(e.target.value); });
   }
 
-  window.SEN_API = { api, poll, param, safe, esc, ApiError, course, coursePicker, setCourse: store.set };
+  /* ảnh đại diện: bộ Notionists của Zoish (CC0) qua DiceBear, sinh từ seed */
+  const avatarUrl = seed => "https://api.dicebear.com/9.x/notionists/svg?seed=" + encodeURIComponent(seed);
+  window.SEN_API = { avatarUrl, api, poll, param, safe, esc, ApiError, course, coursePicker, setCourse: store.set };
 
   /* Tự kiểm (mở console): SEN_API.check() — im lặng nếu bộ lọc HTML còn đúng */
   window.SEN_API.check = () => {

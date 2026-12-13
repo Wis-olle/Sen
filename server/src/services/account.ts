@@ -77,6 +77,10 @@ export async function updateProfile(student: StudentRow, body: Record<string, an
   const data: Record<string, any> = {};
   for (const [k, max] of [['fullName', 80], ['major', 80], ['cohort', 20], ['goal', 200]] as const) if (body[k] !== undefined) data[k] = text(body[k], max);
   if (data.fullName !== undefined && data.fullName.length < 2) throw fail(400, 'VALIDATION_ERROR', 'Nhập họ và tên');
+  if (body.avatar !== undefined) {
+    if (typeof body.avatar !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(body.avatar)) throw fail(400, "VALIDATION_ERROR", "Ảnh đại diện không hợp lệ");
+    data.avatar = body.avatar;
+  }
   if (body.preferredFormat !== undefined) {
     if (!FORMATS.includes(body.preferredFormat)) throw fail(400, 'VALIDATION_ERROR', 'Cách học không hợp lệ');
     data.preferredFormat = body.preferredFormat;
