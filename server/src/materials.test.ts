@@ -52,6 +52,7 @@ test('POST /api/materials: txt → lập chỉ mục; chưa có khóa AI → bá
   assert.equal(m.status, 'failed');
   assert.equal(m.courseName, 'Mạng máy tính');
   assert.ok(m.chunkCount >= 1, 'đoạn đã được lập chỉ mục trước bước AI');
+  assert.equal((await post({ courseId: 'c-net', kind: 'pptx', pages: [{ page: 3, text: 'slide' }] })).status, 422, 'pptx được nhận (quá ngắn nên 422, không phải 400)');
   assert.equal((await post({ courseId: 'c-net', kind: 'exe', pages: [{ page: 1, text: 'x' }] })).status, 400);
   assert.equal((await post({ courseId: 'c-net', kind: 'pdf', pages: [{ page: 1, text: 'scan' }] })).status, 422, 'bản scan không có chữ');
   assert.equal((await post({ courseId: 'c-net', kind: 'pdf', pages: Array(81).fill({ page: 1, text: 'x' }) })).status, 400);

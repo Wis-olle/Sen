@@ -94,12 +94,12 @@
         <!-- thẻ đang xử lý (vân gạch chéo) được chèn trước vùng thả, từ GET /api/materials -->
         <!-- vùng thả: khối nhấn hổ phách; chiếm cả hàng khi không có tài liệu đang xử lý -->
         <label class="card card--amber c12 drop" id="drop" data-reveal>
-          <input type="file" id="file" accept=".pdf,.txt,.md,text/plain,text/markdown,application/pdf" aria-label="Chọn tài liệu để tải lên" />
+          <input type="file" id="file" accept=".pdf,.docx,.pptx,.txt,.md,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation" aria-label="Chọn tài liệu để tải lên" />
           <img class="spot" src="assets/spot/note.svg" alt="" width="500" height="500" data-float />
           <div class="drop-main">
             <b>Kéo thả tài liệu vào đây</b>
-            <p>PDF có chữ, text, markdown · tối đa 50 MB · tối đa 80 trang mỗi lần</p>
-            <div class="fmt"><span>PDF</span><span>TXT</span><span>MD</span></div>
+            <p>PDF có chữ, Word, PowerPoint, text, markdown · tối đa 50 MB · tối đa 80 trang mỗi lần</p>
+            <div class="fmt"><span>PDF</span><span>DOCX</span><span>PPTX</span><span>TXT</span><span>MD</span></div>
             <span class="btn btn-dark btn-xs">Chọn tệp</span>
           </div>
         </label>
@@ -170,7 +170,7 @@
   const drop = $('#drop'), file = $('#file'), grid = $('#grid'), tpl = $('#tplDoc'), docs = $('#docsDb');
   const STEP = { uploaded: 0, extracted: 1, indexed: 2, mapped: 3 };
   const STEP_LBL = [['Đã tải', 'Đang tải'], ['Đã trích xuất', 'Trích xuất'], ['Đã lập chỉ mục', 'Lập chỉ mục'], ['Đã có bản đồ', 'Bản đồ']];
-  const COVER = { pdf: ['var(--tint-amber)', 'book.svg'], txt: ['var(--tint-mint)', 'document.svg'], md: ['var(--tint-sky)', 'document.svg'] };
+  const COVER = { pdf: ['var(--tint-amber)', 'book.svg'], txt: ['var(--tint-mint)', 'document.svg'], md: ['var(--tint-sky)', 'document.svg'], docx: ['var(--tint-sky)', 'document.svg'], pptx: ['var(--tint-peach)', 'book-open.svg'] };
   const today = new Date().toDateString();
   const when = iso => { const d = new Date(iso); const t = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); return d.toDateString() === today ? 'hôm nay ' + t : String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); };
   const meta = m => [m.pageCount ? m.pageCount + ' trang' : '', m.chunkCount + ' đoạn'].filter(Boolean).join(' · ');
@@ -269,14 +269,35 @@
     return pages;
   }
 
+  /* Word/PowerPoint (.docx/.pptx) là tệp zip chứa XML: mở bằng JSZip ngay trên máy, chỉ lấy chữ.
+     docx → cả bài một khối (máy chủ tự chia đoạn); pptx → mỗi slide một trang, theo khoảng trang đã chọn */
+  async function readOffice(f, kind, from, to) {
+    let JSZip;
+    try { JSZip = (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm')).default; } catch (_) { throw new Error('Không tải được bộ đọc Office. Kiểm tra mạng rồi thử lại.'); }
+    let zip;
+    try { zip = await JSZip.loadAsync(f); } catch (_) { throw new Error('Không mở được tệp này (có thể bị hỏng hoặc có mật khẩu).'); }
+    const xml = async name => new DOMParser().parseFromString(await zip.file(name).async('string'), 'application/xml');
+    const paras = (doc, p, t) => [...doc.getElementsByTagName(p)].map(el => [...el.getElementsByTagName(t)].map(x => x.textContent).join('')).filter(s => s.trim()).join('\n');
+    if (kind === 'docx') {
+      if (!zip.file('word/document.xml')) throw new Error('Không mở được tệp Word này.');
+      return [{ page: 1, text: paras(await xml('word/document.xml'), 'w:p', 'w:t') }];
+    }
+    const slides = Object.keys(zip.files).map(n => +(n.match(/^ppt\/slides\/slide(\d+)\.xml$/) || [])[1]).filter(Boolean).sort((a, b) => a - b);
+    if (!slides.length) throw new Error('Không mở được tệp PowerPoint này.');
+    const pages = [];
+    for (const n of slides.filter(n => n >= from && n <= to).slice(0, 80)) pages.push({ page: n, text: paras(await xml(`ppt/slides/slide${n}.xml`), 'a:p', 'a:t') });
+    return pages;
+  }
+
   /* chọn tệp → hộp chọn môn & khoảng trang → POST multipart */
   function ask(f) {
     if (!f) return;
-    if (!/\.(pdf|txt|md)$/i.test(f.name)) return SEN.toast('Chỉ nhận PDF, TXT hoặc MD', 'triangle-alert');
+    if (/\.(doc|ppt)$/i.test(f.name)) return SEN.toast('Tệp Word/PowerPoint đời cũ: mở bằng Office rồi Lưu thành .docx/.pptx', 'triangle-alert');
+    if (!/\.(pdf|docx|pptx|txt|md)$/i.test(f.name)) return SEN.toast('Chỉ nhận PDF, Word (.docx), PowerPoint (.pptx), TXT hoặc MD', 'triangle-alert');
     if (!courses.length) { SEN.toast('Thêm môn học trước đã', 'info'); setTimeout(() => { location.href = 'app-term.html?add=1'; }, 900); return; }
     pending = f;
     $('#upName').textContent = f.name;
-    $('#upPages').hidden = $('#upHint').hidden = !/\.pdf$/i.test(f.name);
+    $('#upPages').hidden = $('#upHint').hidden = !/\.(pdf|pptx)$/i.test(f.name);
     $('#upFrom').value = ''; $('#upTo').value = '';
     $('#dlgUp').showModal();
   }
@@ -291,7 +312,7 @@
     const step = t => { const s = $('.proc[data-id="tmp"] .status', grid); if (s) s.innerHTML = '<span class="spin" aria-hidden="true"></span>' + esc(t); };
     const clearTmp = () => { list = list.filter(m => m.id !== 'tmp'); render(); };
     try {
-      const pages = kind === 'pdf' ? await readPdf(f, from, to, step) : [{ page: 1, text: await f.text() }];
+      const pages = kind === 'pdf' ? await readPdf(f, from, to, step) : kind === 'docx' || kind === 'pptx' ? await readOffice(f, kind, from, to) : [{ page: 1, text: await f.text() }];
       step('Đang gửi lên…');
       const r = await A.api('/api/materials', { method: 'POST', body: { courseId, title, kind, pages } });
       await load();

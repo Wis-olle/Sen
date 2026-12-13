@@ -6,7 +6,8 @@ import { fail, isoDate, shortId } from '../http.ts';
 import { mapConcepts } from '../ai/conceptmap.ts';
 import { reapStaleJobs, startJob, type StepFn } from './jobs.ts';
 
-const KINDS = ['pdf', 'txt', 'md'];
+const KINDS = ['pdf', 'txt', 'md', 'docx', 'pptx'];
+const PAGED = ['pdf', 'pptx']; // giữ số trang/slide gốc để trích dẫn
 
 // Font tiếng Việt trong nhiều PDF của trường ánh xạ ư/Ư sang ƣ/Ƣ (U+01A3/U+01A2)
 export const fixVietnamese = (s: string) => s.replace(/\u01a3/g, 'ư').replace(/\u01a2/g, 'Ư');
@@ -63,7 +64,7 @@ export async function uploadMaterial(student: { id: string }, input: UploadInput
   const { ingest: K } = CONFIG;
   if (typeof input.courseId !== 'string') throw fail(400, 'VALIDATION_ERROR', 'Chọn môn học cho tài liệu');
   const kind = String(input.kind ?? '').toLowerCase();
-  if (!KINDS.includes(kind)) throw fail(400, 'VALIDATION_ERROR', 'Chỉ nhận PDF, TXT hoặc MD');
+  if (!KINDS.includes(kind)) throw fail(400, 'VALIDATION_ERROR', 'Chỉ nhận PDF, Word (.docx), PowerPoint (.pptx), TXT hoặc MD');
   if (!Array.isArray(input.pages) || !input.pages.length) throw fail(400, 'VALIDATION_ERROR', 'Tài liệu không có nội dung');
   if (input.pages.length > K.maxPages) throw fail(400, 'VALIDATION_ERROR', `Mỗi lần tải tối đa ${K.maxPages} trang, hãy chọn khoảng trang`);
   const raw = input.pages.map((p: any) => ({ page: Math.max(1, Math.floor(Number(p?.page)) || 1), text: fixVietnamese(String(p?.text ?? '')) }));
@@ -71,7 +72,7 @@ export async function uploadMaterial(student: { id: string }, input: UploadInput
   const enr = await prisma.enrollment.findUnique({ where: { studentId_courseId: { studentId: student.id, courseId: input.courseId } } });
   if (!enr) throw fail(404, 'NOT_FOUND', 'Bạn không học môn này');
 
-  const pages = kind === 'pdf' ? raw.map((p) => ({ ...p, text: p.text.slice(0, K.maxPageChars) })) : splitText(raw.map((p) => p.text).join('\n\n')).slice(0, K.maxPages);
+  const pages = PAGED.includes(kind) ? raw.map((p) => ({ ...p, text: p.text.slice(0, K.maxPageChars) })) : splitText(raw.map((p) => p.text).join('\n\n')).slice(0, K.maxPages);
   const chunks = toChunks(pages);
   if (!chunks.length) throw fail(422, 'EXTRACT_FAILED', 'Không trích được chữ từ tài liệu (có thể là bản scan hoặc quá ngắn). Hãy tải bản có chữ.');
 
